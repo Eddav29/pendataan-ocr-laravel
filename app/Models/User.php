@@ -2,55 +2,66 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
+use App\Enums\RoleUser;
+use App\Enums\StatusAkun;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
-use Illuminate\Support\Carbon;
-use Illuminate\Support\Str;
 
-/**
- * @property int $id
- * @property string $name
- * @property string $email
- * @property Carbon|null $email_verified_at
- * @property string $password
- * @property string|null $remember_token
- * @property Carbon|null $created_at
- * @property Carbon|null $updated_at
- */
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
 class User extends Authenticatable
 {
-    /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
+    protected $table = 'users';
+
+    protected $primaryKey = 'id_user';
+
+    public $timestamps = true;
+
+    protected $fillable = [
+        'nama',
+        'email',
+        'password_hash',
+        'role_user',
+        'status_aktif',
+        'id_penduduk',
+    ];
+
+    protected $hidden = ['password_hash'];
+
     protected function casts(): array
     {
         return [
-            'email_verified_at' => 'datetime',
-            'password' => 'hashed',
+            'password_hash' => 'hashed',
+            'role_user' => RoleUser::class,
+            'status_aktif' => StatusAkun::class,
         ];
     }
 
-    /**
-     * Get the user's initials
-     */
-    public function initials(): string
+    public function getAuthPasswordName(): string
     {
-        $initials = Str::initials($this->name, true);
+        return 'password_hash';
+    }
 
-        return Str::length($initials) > 1
-            ? Str::substr($initials, 0, 1).Str::substr($initials, -1)
-            : $initials;
+    public function penduduk(): BelongsTo
+    {
+        return $this->belongsTo(Penduduk::class, 'id_penduduk', 'id_penduduk');
+    }
+
+    public function pengajuan(): HasMany
+    {
+        return $this->hasMany(PengajuanPendataan::class, 'id_user', 'id_user');
+    }
+
+    public function pengajuanDivalidasi(): HasMany
+    {
+        return $this->hasMany(PengajuanPendataan::class, 'id_validator', 'id_user');
+    }
+
+    public function logAktivitas(): HasMany
+    {
+        return $this->hasMany(LogAktivitas::class, 'id_user', 'id_user');
     }
 }
