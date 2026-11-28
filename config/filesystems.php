@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 return [
 
     /*
@@ -45,6 +47,13 @@ return [
             'visibility' => 'public',
             'throw' => false,
             'report' => false,
+        ],
+
+        'identitas' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/identitas'),
+            'visibility' => 'private',
+            'throw' => true,
         ],
 
         's3' => [
