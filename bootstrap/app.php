@@ -1,9 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
+use App\Exceptions\AturanBisnisException;
+use App\Exceptions\OcrGagalException;
+use App\Exceptions\SistemSibukException;
+use App\Http\Middleware\AkunAktif;
+use App\Http\Middleware\Peran;
+use App\Http\Middleware\SesiKoreksi;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\RedirectResponse;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -12,10 +23,53 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->alias([
+            'peran' => Peran::class,
+            'akun.aktif' => AkunAktif::class,
+            'sesi.koreksi' => SesiKoreksi::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        $exceptions->report(function (AturanBisnisException $exception): bool {
+            Log::info('Aturan bisnis menolak permintaan.', [
+                'kode' => $exception->kode,
+            ]);
+
+            return false;
+        });
+
+        $exceptions->report(function (OcrGagalException $exception): bool {
+            Log::warning('Permintaan ke layanan OCR gagal.', [
+                'status_http' => $exception->statusHttp,
+                'kode_layanan' => $exception->kodeLayanan,
+            ]);
+
+            return false;
+        });
+
+        $exceptions->render(function (
+            AturanBisnisException $exception,
+            Request $request,
+        ): JsonResponse|RedirectResponse {
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $exception->getMessage()], 422);
+            }
+
+            return back()->withInput()->withErrors(['aturan' => $exception->getMessage()]);
+        });
+
+        $exceptions->render(function (
+            SistemSibukException $exception,
+            Request $request,
+        ): ?JsonResponse {
+            if (! $request->expectsJson()) {
+                return null;
+            }
+
+            return response()->json(['message' => $exception->getMessage()], 503);
+        });
     })->create();
