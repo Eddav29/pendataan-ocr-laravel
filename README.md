@@ -1,8 +1,109 @@
 # Pendataan Warga RT 07
 
-Laravel application for resident registration and validation workflows.
+Aplikasi Laravel untuk alur pengajuan dan validasi data warga pada lingkungan RT. Implementasi saat ini mencakup halaman publik, autentikasi, pengajuan pendataan, pemeriksaan status, dan persetujuan oleh Ketua RT.
 
-## Konvensi endpoint JSON internal
+> Konfigurasi OCR sudah tersedia, tetapi klien atau alur pemrosesan OCR belum diimplementasikan. Rute aplikasi saat ini adalah rute web berbasis sesi, bukan API publik.
+
+## Fitur saat ini
+
+- Halaman beranda publik dan proses masuk/keluar.
+- Permintaan dan pengaturan ulang kata sandi, serta penggantian kata sandi akun.
+- Alur pengajuan pendataan, tampilan status pengajuan, dan persetujuan Ketua RT.
+- Pembatasan akses menggunakan autentikasi, status akun, peran, serta middleware kata sandi awal.
+- Model domain untuk wilayah, kartu keluarga, penduduk, pengajuan, usulan, dokumen, pengguna, dan log aktivitas.
+- Utilitas layanan untuk autentikasi, kata sandi, audit, serta pencegahan duplikasi NIK.
+
+Dashboard saat ini bersifat awal/sementara. Lihat [rute aplikasi](routes/README.md) untuk batas akses dan [Controllers](app/Http/Controllers/README.md) untuk alurnya.
+
+## Teknologi
+
+- PHP 8.3 atau lebih baru
+- Laravel 13
+- MySQL
+- Blade untuk halaman dan komponen UI
+- Tailwind CSS 4 dan Vite Plus untuk aset frontend
+- Scramble (dependensi pengembangan) untuk dokumentasi rute API pada lingkungan lokal dan testing
+
+## Persiapan dan instalasi
+
+Pastikan PHP, Composer, Node.js/npm, dan MySQL tersedia. Buat database MySQL kosong dan akun yang memiliki izin untuk membuat/mengubah tabel.
+
+1. Pasang dependensi:
+
+   ```powershell
+   composer install
+   npm install
+   ```
+
+2. Salin `.env.example` menjadi `.env` (PowerShell):
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+   Pada shell Unix, gunakan `cp .env.example .env`.
+
+3. Sesuaikan `.env` untuk koneksi database, lalu isi `ADMIN_PASSWORD_AWAL` dengan kata sandi awal yang aman. Seeder Ketua RT membutuhkan konfigurasi ini; jangan memakai atau menyimpan kata sandi produksi di repositori. Pastikan database yang disebut oleh `DB_DATABASE` sudah dibuat.
+
+4. Buat application key, migrasikan skema, dan jalankan seeder:
+
+   ```powershell
+   php artisan key:generate
+   php artisan migrate --seed
+   ```
+
+   Seeder wilayah berisi data sementara untuk pengembangan. Tinjau dan ganti data tersebut sebelum penggunaan nyata.
+
+5. Siapkan aset:
+
+   ```powershell
+   npm run build
+   ```
+
+## Konfigurasi penting
+
+Konfigurasi aplikasi dibaca dari `.env` melalui berkas `config/`; jangan membaca nilai lingkungan langsung dari kode aplikasi.
+
+- Database menggunakan MySQL. Pengujian juga menggunakan MySQL dan nama database tes `pendataan_rt_test` yang ditentukan di `phpunit.xml`; siapkan database tes terpisah sebelum menjalankan suite.
+- Session default menggunakan file dengan masa berlaku 120 menit. Untuk produksi HTTPS, atur `SESSION_SECURE_COOKIE=true`.
+- Queue default menggunakan database. Jalankan worker agar notifikasi reset kata sandi yang diantrikan dapat diproses.
+- Mail default diarahkan ke log; sesuaikan konfigurasi mail jika ingin mengirim email sungguhan.
+- `OCR_SERVICE_URL`, `OCR_SERVICE_KEY`, serta opsi timeout/retry adalah konfigurasi saja saat ini; belum ada layanan OCR yang menggunakannya.
+- Dokumen identitas menggunakan disk privat; jangan menambahkan disk tersebut ke tautan publik.
+
+Jangan membagikan atau mengomit `.env`, kredensial database, kunci OCR, maupun kata sandi awal.
+
+## Menjalankan aplikasi
+
+Jalankan server Laravel:
+
+```powershell
+php artisan serve
+```
+
+Untuk pengembangan frontend, jalankan di terminal terpisah:
+
+```powershell
+npm run dev
+```
+
+Karena queue menggunakan driver database secara default, jalankan worker di terminal lain jika ingin memproses notifikasi:
+
+```powershell
+php artisan queue:work
+```
+
+## Pengujian dan pemeriksaan
+
+```powershell
+php artisan test
+vendor\bin\pint --test
+npm run build
+```
+
+Suite pengujian memakai MySQL (`pendataan_rt_test`), bukan SQLite. Sesuaikan kredensial MySQL lingkungan lokal agar pengujian dapat terhubung ke database tersebut.
+
+## Dokumentasi API
 
 Endpoint JSON aplikasi bersifat internal, menggunakan sesi login dan perlindungan CSRF, serta bukan API publik. Dokumentasi OpenAPI lokal dibuat dengan Scramble; jangan menambahkan autentikasi Bearer atau JWT.
 
@@ -13,4 +114,35 @@ Endpoint JSON aplikasi bersifat internal, menggunakan sesi login dan perlindunga
 - Gunakan tag `OCR`, `DataTables`, atau `Keamanan` sesuai kelompok endpoint.
 - Jangan memasukkan data pribadi nyata ke contoh; NIK ditampilkan dalam bentuk masking atau memakai nilai rekaan.
 
-Dokumentasi API tersedia di `/docs/api` dan `/docs/api.json` hanya pada lingkungan lokal dan pengujian.
+Dokumentasi API tersedia di `/docs/api` dan `/docs/api.json` hanya pada lingkungan lokal dan pengujian. Keberadaan dokumentasi Scramble tidak berarti endpoint API aplikasi sudah tersedia.
+
+## Struktur direktori
+
+```text
+app/
+  Enums/                 Enum domain
+  Http/Controllers/      Penerima request dan penghubung ke layanan/model
+  Http/Middleware/       Pemeriksaan autentikasi, peran, status akun, dan sesi
+  Http/Requests/         Validasi request yang memakai Form Request
+  Models/                Model Eloquent dan relasi domain
+  Notifications/         Notifikasi, termasuk reset kata sandi
+  Services/              Layanan autentikasi, kata sandi, audit, dan NIK
+config/                  Konfigurasi aplikasi
+database/
+  factories/             Factory untuk data pengujian
+  migrations/            Definisi skema
+  seeders/               Data awal/pengembangan
+resources/
+  css/ js/               Aset frontend
+  views/                 Halaman, layout, dan komponen Blade
+routes/                  Rute web dan console
+tests/                   Tes unit dan feature
+```
+
+## Panduan komponen
+
+- [Controllers](app/Http/Controllers/README.md) — request, validasi, dan alur fitur.
+- [Models](app/Models/README.md) — tabel domain, relasi Eloquent, dan casts.
+- [Services](app/Services/README.md) — operasi autentikasi, kata sandi, audit, dan penguncian NIK.
+- [Routes](routes/README.md) — URI, nama rute, middleware, dan controller tujuan.
+- [Resources](resources/README.md) — tampilan Blade, komponen, dan aset frontend.
