@@ -1,10 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Providers;
 
+use App\Models\User;
+use App\Support\DokumentasiRute;
 use Carbon\CarbonImmutable;
+use Dedoc\Scramble\Scramble;
+use Dedoc\Scramble\Support\Generator\OpenApi;
+use Dedoc\Scramble\Support\Generator\SecurityRequirement;
+use Dedoc\Scramble\Support\Generator\SecurityScheme;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 
@@ -24,6 +35,47 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        Model::preventLazyLoading(! $this->app->isProduction());
+
+        if (class_exists(Scramble::class)) {
+            Scramble::configure()
+                ->routes(fn (Route $route): bool => DokumentasiRute::termasuk($route))
+                ->withDocumentTransformers(function (OpenApi $document): void {
+                    $document->info->title = (string) config('scramble.info.title');
+
+                    $document->components->addSecurityScheme(
+                        'sessionCookie',
+                        SecurityScheme::apiKey('cookie', 'laravel_session')
+                            ->as('sessionCookie')
+                            ->setDescription('Cookie sesi autentikasi aplikasi.'),
+                    );
+                    $document->components->addSecurityScheme(
+                        'csrfToken',
+                        SecurityScheme::apiKey('header', 'X-CSRF-TOKEN')
+                            ->as('csrfToken')
+                            ->setDescription('Token CSRF untuk permintaan selain GET.'),
+                    );
+
+                    foreach ($document->paths as $path) {
+                        foreach ($path->operations as $operation) {
+                            $requirements = ['sessionCookie' => []];
+
+                            if (strtoupper($operation->method) !== 'GET') {
+                                $requirements['csrfToken'] = [];
+                            }
+
+                            $operation->security = [
+                                new SecurityRequirement($requirements),
+                            ];
+                        }
+                    }
+                });
+
+            Gate::define(
+                'viewApiDocs',
+                fn (?User $user = null): bool => $this->app->environment(['local', 'testing']),
+            );
+        }
     }
 
     /**
@@ -37,14 +89,6 @@ class AppServiceProvider extends ServiceProvider
             app()->isProduction(),
         );
 
-        Password::defaults(fn (): ?Password => app()->isProduction()
-            ? Password::min(12)
-                ->mixedCase()
-                ->letters()
-                ->numbers()
-                ->symbols()
-                ->uncompromised()
-            : null,
-        );
+        Password::defaults(fn (): Password => Password::min(8));
     }
 }
