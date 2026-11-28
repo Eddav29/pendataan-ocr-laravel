@@ -1,15 +1,22 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Models;
 
 use App\Enums\RoleUser;
 use App\Enums\StatusAkun;
+use App\Notifications\ResetKataSandiNotification;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
+/**
+ * @property RoleUser $role_user
+ * @property StatusAkun $status_aktif
+ */
 class User extends Authenticatable
 {
     use HasFactory, Notifiable;
@@ -43,6 +50,12 @@ class User extends Authenticatable
     public function getAuthPasswordName(): string
     {
         return 'password_hash';
+    }
+
+    /** @param string $token */
+    public function sendPasswordResetNotification(#[\SensitiveParameter] $token): void
+    {
+        $this->notify((new ResetKataSandiNotification($token))->locale('id'));
     }
 
     public function penduduk(): BelongsTo

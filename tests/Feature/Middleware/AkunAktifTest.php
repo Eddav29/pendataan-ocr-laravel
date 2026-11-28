@@ -45,7 +45,10 @@ class AkunAktifTest extends TestCase
         ] as $status) {
             $user = User::factory()->create(['status_aktif' => $status]);
 
-            $this->actingAs($user)->get('/_uji/akun-aktif')->assertForbidden();
+            $this->actingAs($user)
+                ->get('/_uji/akun-aktif')
+                ->assertRedirect(route('login'))
+                ->assertSessionHas('error', __('pendataan.akun_tidak_aktif', [], 'id'));
             $this->assertGuest();
         }
     }
@@ -58,7 +61,10 @@ class AkunAktifTest extends TestCase
             'id_penduduk' => null,
         ]);
 
-        $this->actingAs($user)->get('/_uji/akun-aktif')->assertForbidden();
+        $this->actingAs($user)
+            ->get('/_uji/akun-aktif')
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('error', __('pendataan.akun_tidak_aktif', [], 'id'));
         $this->assertGuest();
     }
 

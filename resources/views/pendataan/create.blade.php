@@ -9,7 +9,7 @@
 <body class="min-h-screen bg-slate-100 text-slate-900">
     <main class="mx-auto max-w-5xl px-4 py-8">
         <div class="mb-6">
-            <a href="{{ route('home') }}" class="text-sm font-semibold text-blue-700">&larr; Beranda</a>
+            <a href="{{ route('beranda') }}" class="text-sm font-semibold text-blue-700">&larr; Beranda</a>
             <h1 class="mt-2 text-3xl font-bold">Pendataan Warga</h1>
             <p class="mt-1 text-slate-600">Pilih alamat, pilih atau buat KK, lalu kirim pengajuan untuk divalidasi Ketua RT.</p>
         </div>

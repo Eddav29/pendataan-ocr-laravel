@@ -8,6 +8,8 @@ use App\Exceptions\SistemSibukException;
 use App\Http\Middleware\AkunAktif;
 use App\Http\Middleware\Peran;
 use App\Http\Middleware\SesiKoreksi;
+use App\Http\Middleware\WajibGantiKataSandi;
+use App\Models\User;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -27,9 +29,22 @@ return Application::configure(basePath: dirname(__DIR__))
             'peran' => Peran::class,
             'akun.aktif' => AkunAktif::class,
             'sesi.koreksi' => SesiKoreksi::class,
+            'sandi.awal' => WajibGantiKataSandi::class,
         ]);
+        $middleware->trimStrings(except: ['kata_sandi_saat_ini']);
+        $middleware->redirectGuestsTo(static fn (): string => route('login'));
+        $middleware->redirectUsersTo(static function (): string {
+            $user = auth()->user();
+
+            if (! $user instanceof User) {
+                throw new LogicException('Pengguna terautentikasi tidak tersedia untuk pengalihan.');
+            }
+
+            return route($user->role_user->rutaBeranda());
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        $exceptions->dontFlash(['kata_sandi_saat_ini']);
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

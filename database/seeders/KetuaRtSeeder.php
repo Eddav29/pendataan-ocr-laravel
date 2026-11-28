@@ -29,6 +29,5 @@ class KetuaRtSeeder extends Seeder
             ],
         );
 
-        // TODO: Kebijakan wajib ganti kata sandi saat login pertama belum ditentukan.
     }
 }

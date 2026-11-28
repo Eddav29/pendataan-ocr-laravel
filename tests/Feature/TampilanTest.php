@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Enums\RoleUser;
+use App\Enums\StatusAkun;
+use App\Models\Penduduk;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
+use Tests\TestCase;
+
+class TampilanTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_public_home_is_indonesian_and_has_a_login_link(): void
+    {
+        $this->get(route('beranda'))
+            ->assertOk()
+            ->assertSee('<html lang="id"', false)
+            ->assertSee('name="viewport" content="width=device-width, initial-scale=1"', false)
+            ->assertSee(route('login'), false);
+    }
+
+    public function test_role_layouts_render_post_logout_forms_with_csrf(): void
+    {
+        $penduduk = Penduduk::factory()->create();
+        $warga = User::factory()->create([
+            'role_user' => RoleUser::Warga,
+            'status_aktif' => StatusAkun::Aktif,
+            'id_penduduk' => $penduduk->id_penduduk,
+        ]);
+        $this->actingAs($warga);
+
+        $this->get(route('warga.dashboard'))
+            ->assertOk()
+            ->assertSee('action="'.route('logout').'"', false)
+            ->assertSee('name="_token"', false)
+            ->assertSee(__('pendataan.ui.ganti_kata_sandi', [], 'id'));
+
+        $ketua = User::factory()->ketuaRt()->create(['status_aktif' => StatusAkun::Aktif]);
+        $this->actingAs($ketua);
+
+        $this->get(route('ketua-rt.dashboard'))
+            ->assertOk()
+            ->assertSee('action="'.route('logout').'"', false)
+            ->assertSee('name="_token"', false)
+            ->assertSee($ketua->nama);
+    }
+
+    public function test_login_form_displays_summary_and_field_validation_errors(): void
+    {
+        $this->from(route('login'))
+            ->post(route('login.proses'), [])
+            ->assertRedirect(route('login'));
+
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertSee(__('pendataan.ui.ringkasan_galat', [], 'id'))
+            ->assertSee('aria-invalid="true"', false)
+            ->assertSee('id="field-email-error"', false)
+            ->assertSee(__('validation.required', ['attribute' => 'email'], 'id'));
+    }
+
+    public function test_error_views_render_in_indonesian_without_session_or_database_layouts(): void
+    {
+        $views = [
+            'errors.403' => __('pendataan.errors.403_judul', [], 'id'),
+            'errors.404' => __('pendataan.errors.404_judul', [], 'id'),
+            'errors.500' => __('pendataan.errors.500_judul', [], 'id'),
+            'errors.503' => __('pendataan.errors.503_judul', [], 'id'),
+        ];
+
+        foreach ($views as $viewName => $judul) {
+            $html = view($viewName)->render();
+            $this->assertStringContainsString($judul, $html);
+            $this->assertStringContainsString('<html lang="id"', $html);
+        }
+
+        $html429 = view('errors.429', [
+            'exception' => new TooManyRequestsHttpException(30),
+        ])->render();
+        $this->assertStringContainsString(
+            __('pendataan.errors.429_tunggu', ['seconds' => 30], 'id'),
+            $html429,
+        );
+    }
+
+    public function test_session_cookie_settings_match_the_required_policy(): void
+    {
+        $this->assertSame(120, config('session.lifetime'));
+        $this->assertTrue(config('session.http_only'));
+        $this->assertSame('lax', config('session.same_site'));
+    }
+
+    public function test_public_page_remains_available_to_authenticated_users(): void
+    {
+        $user = User::factory()->ketuaRt()->create(['status_aktif' => StatusAkun::Aktif]);
+
+        $this->actingAs($user)->get(route('beranda'))->assertOk();
+    }
+}
