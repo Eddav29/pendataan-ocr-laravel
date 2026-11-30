@@ -3,11 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Enums\JenisPengajuan;
+use App\Enums\StatusAkun;
 use App\Enums\StatusPengajuan;
 use App\Models\DataUsulan;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
 use App\Models\PengajuanPendataan;
+use App\Models\RevisiPengajuan;
 use App\Models\Wilayah;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -178,13 +180,83 @@ class PendataanController extends Controller
             ]);
 
             $pengajuan->pembuat->update(['id_penduduk' => $penduduk->id_penduduk]);
+            $pengajuan->pembuat->update([
+                'status_aktif' => StatusAkun::Aktif,
+            ]);
             $pengajuan->update([
                 'status' => StatusPengajuan::Disetujui,
                 'tanggal_validasi' => now(),
                 'id_validator' => auth()->id(),
+                'access_token_revoked_at' => now(),
             ]);
         });
 
         return back()->with('success', 'Pengajuan telah disetujui dan menjadi data penduduk resmi.');
+    }
+
+    public function requestRevision(PengajuanPendataan $pengajuan, Request $request): RedirectResponse
+    {
+        abort_unless(auth()->user()?->role_user->value === 'KetuaRT', 403);
+        abort_unless($pengajuan->status === StatusPengajuan::Pending, 422);
+
+        $validated = $request->validate([
+            'catatan_revisi' => ['required', 'string', 'max:2000'],
+        ]);
+
+        DB::transaction(function () use ($pengajuan, $validated): void {
+            $sebelum = $pengajuan->dataUsulan?->only([
+                'nik', 'nama_lengkap_usulan', 'tempat_lahir_usulan',
+                'tanggal_lahir_usulan', 'jenis_kelamin_usulan',
+                'status_perkawinan_usulan', 'status_hunian', 'alamat_lengkap',
+            ]) ?? [];
+
+            $pengajuan->update([
+                'status' => StatusPengajuan::Revisi,
+                'catatan_revisi' => $validated['catatan_revisi'],
+                'id_validator' => auth()->id(),
+            ]);
+
+            RevisiPengajuan::create([
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'id_validator' => auth()->id(),
+                'catatan' => $validated['catatan_revisi'],
+                'data_sebelum' => $sebelum,
+                'data_sesudah' => null,
+                'diajukan_pada' => now(),
+                'diselesaikan_pada' => null,
+            ]);
+        });
+
+        return back()->with('success', 'Pengajuan dikembalikan untuk revisi.');
+    }
+
+    public function reject(PengajuanPendataan $pengajuan, Request $request): RedirectResponse
+    {
+        abort_unless(auth()->user()?->role_user->value === 'KetuaRT', 403);
+        abort_unless(in_array($pengajuan->status->value, [
+            StatusPengajuan::Pending->value,
+            StatusPengajuan::Revisi->value,
+        ], true), 422);
+
+        $validated = $request->validate([
+            'alasan_penolakan' => ['required', 'string', 'max:2000'],
+        ]);
+
+        DB::transaction(function () use ($pengajuan, $validated): void {
+            $pengajuan->update([
+                'status' => StatusPengajuan::Ditolak,
+                'alasan_penolakan' => $validated['alasan_penolakan'],
+                'tanggal_validasi' => now(),
+                'id_validator' => auth()->id(),
+                'access_token_revoked_at' => now(),
+                'nik_aktif' => null,
+            ]);
+
+            $pengajuan->pembuat->update([
+                'status_aktif' => StatusAkun::Nonaktif,
+            ]);
+        });
+
+        return back()->with('success', 'Pengajuan ditolak.');
     }
 }

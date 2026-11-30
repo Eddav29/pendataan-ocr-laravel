@@ -368,4 +368,5 @@ test('approval creates the resident and links the applicant', function () {
     expect($penduduk->status_hunian)->toBe(StatusHunian::Kos);
     expect($pengajuan->fresh()->status)->toBe(StatusPengajuan::Disetujui);
     expect($warga->fresh()->id_penduduk)->toBe($penduduk->id_penduduk);
+    expect($warga->fresh()->status_aktif)->toBe(StatusAkun::Aktif);
 });

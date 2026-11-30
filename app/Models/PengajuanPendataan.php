@@ -24,6 +24,8 @@ class PengajuanPendataan extends Model
         'jenis_pengajuan', 'status', 'deskripsi_pengajuan', 'catatan_revisi',
         'alasan_penolakan', 'tanggal_pengajuan', 'tanggal_validasi', 'id_user',
         'id_validator', 'id_kk_target', 'id_penduduk_target', 'nik_aktif',
+        'kode_pengajuan', 'access_token_hash', 'access_token_expired_at',
+        'access_token_revoked_at',
     ];
 
     protected function casts(): array
@@ -33,6 +35,8 @@ class PengajuanPendataan extends Model
             'status' => StatusPengajuan::class,
             'tanggal_pengajuan' => 'datetime',
             'tanggal_validasi' => 'datetime',
+            'access_token_expired_at' => 'datetime',
+            'access_token_revoked_at' => 'datetime',
         ];
     }
 
@@ -69,5 +73,10 @@ class PengajuanPendataan extends Model
     public function pendudukTarget(): BelongsTo
     {
         return $this->belongsTo(Penduduk::class, 'id_penduduk_target', 'id_penduduk')->withTrashed();
+    }
+
+    public function revisi(): HasMany
+    {
+        return $this->hasMany(RevisiPengajuan::class, 'id_pengajuan', 'id_pengajuan');
     }
 }

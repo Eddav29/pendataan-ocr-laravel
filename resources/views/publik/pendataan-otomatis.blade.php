@@ -1,0 +1,182 @@
+@extends('layouts.publik')
+
+@section('title', 'Pendataan Otomatis')
+
+@section('content')
+    <section class="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
+        <a href="{{ route('beranda') }}" class="text-sm font-bold text-[#0B4677] hover:underline">&larr; Kembali ke beranda</a>
+
+        @if (session('pengajuan_berhasil'))
+            @php($pengajuanBerhasil = session('pengajuan_berhasil'))
+            <div class="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900" role="status">
+                <p class="font-bold">Pengajuan berhasil dikirim.</p>
+                <p class="mt-2 text-sm">Kode pengajuan: <strong>{{ $pengajuanBerhasil->kode_pengajuan }}</strong></p>
+                <p class="mt-2 break-all text-sm">Token akses: <strong>{{ session('token_pelacakan') }}</strong></p>
+                <p class="mt-2 text-xs">Simpan token ini dengan aman. Token tidak akan ditampilkan sebagai data publik.</p>
+            </div>
+        @endif
+
+        @if ($errors->any())
+            <div class="mt-5 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800" role="alert">
+                <p class="font-bold">Periksa kembali isian berikut:</p>
+                <ul class="mt-2 list-disc pl-5">
+                    @foreach ($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
+
+        <header class="mt-5">
+            <p class="text-sm font-bold uppercase tracking-wide text-[#0B4677]">Pendataan Otomatis</p>
+            <h1 class="mt-2 text-3xl font-bold text-slate-950 sm:text-4xl">Ajukan pendataan warga</h1>
+            <p class="mt-3 max-w-2xl leading-7 text-slate-600">Ikuti langkahnya, verifikasi hasil OCR, lalu kirim pengajuan untuk divalidasi Ketua RT.</p>
+        </header>
+
+        <ol class="mt-8 grid gap-3 sm:grid-cols-4" aria-label="Tahapan pendataan">
+            @foreach ([1 => 'Alamat', 2 => 'Pilihan KK', 3 => 'Identitas', 4 => 'Tinjau & kirim'] as $nomor => $label)
+                <li class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600"><span class="mr-2 grid size-7 inline-grid place-items-center rounded-full bg-[#EAF2F8] text-[#0B4677]">{{ $nomor }}</span>{{ $label }}</li>
+            @endforeach
+        </ol>
+
+        @if (! $alamatDipilih)
+            <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+                <h2 class="text-xl font-bold text-slate-950">1. Pilih alamat tempat tinggal</h2>
+                <form method="POST" action="{{ route('pendataan-otomatis.pilih-alamat') }}" class="mt-5 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+                    @csrf
+                    <div>
+                        <label for="id_wilayah" class="mb-2 block text-sm font-semibold text-slate-700">Alamat</label>
+                        <select id="id_wilayah" name="id_wilayah" required class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-4 text-slate-950 focus:border-[#0B4677] focus:ring-2 focus:ring-[#0B4677]/20">
+                            <option value="">Pilih alamat</option>
+                            @foreach ($daftarAlamat as $wilayah)
+                                <option value="{{ $wilayah->id_wilayah }}">{{ $wilayah->nama_jalan }} No. {{ $wilayah->nomor_rumah }}, RT {{ $wilayah->rt }}/RW {{ $wilayah->rw }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Lanjut</button>
+                </form>
+            </section>
+        @elseif (! $pilihan)
+            <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+                <h2 class="text-xl font-bold text-slate-950">2. Pilih keluarga</h2>
+                <p class="mt-2 text-sm text-slate-600">{{ $alamatDipilih->nama_jalan }} No. {{ $alamatDipilih->nomor_rumah }}, RT {{ $alamatDipilih->rt }}/RW {{ $alamatDipilih->rw }}</p>
+                <form method="POST" action="{{ route('pendataan-otomatis.pilih-kk') }}" class="mt-5 grid gap-4">
+                    @csrf
+                    <label class="flex cursor-pointer gap-3 rounded-xl border border-slate-200 p-4">
+                        <input type="radio" name="pilihan_kk" value="existing" required class="mt-1 size-4 accent-[#0B4677]">
+                        <span class="min-w-0">
+                            <strong>Tambah Anggota KK</strong>
+                            @if ($daftarKK->isEmpty())
+                                <span class="mt-1 block text-sm text-amber-700">Belum ada KK pada alamat ini.</span>
+                            @else
+                                <span class="mt-3 grid gap-2">
+                                    @foreach ($daftarKK as $kk)
+                                        <label class="flex cursor-pointer items-start gap-2 rounded-lg bg-slate-50 p-3 text-sm">
+                                            <input type="radio" name="id_kk" value="{{ $kk->id_kk }}" class="mt-0.5 size-4 accent-[#0B4677]">
+                                            <span>
+                                                <strong>KK {{ $kk->nomor_kk ?: 'belum memiliki nomor KK' }}</strong>
+                                                @foreach ($kk->anggota->where('role_kk', 'KepalaKeluarga') as $kepala)
+                                                    <span class="block text-slate-600">Kepala keluarga: {{ $kepala->nama_lengkap }}</span>
+                                                @endforeach
+                                            </span>
+                                        </label>
+                                    @endforeach
+                                </span>
+                            @endif
+                        </span>
+                    </label>
+                    <label class="flex cursor-pointer gap-3 rounded-xl border border-slate-200 p-4">
+                        <input type="radio" name="pilihan_kk" value="baru" required class="mt-1 size-4 accent-[#0B4677]">
+                        <span><strong>Buat KK Baru</strong><span class="mt-1 block text-sm text-slate-600">Mulai pengajuan tanpa memilih KK yang sudah ada.</span></span>
+                    </label>
+                    <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Lanjut</button>
+                </form>
+            </section>
+        @elseif (! session('pendataan_otomatis.konfirmasi'))
+            <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+                <h2 class="text-xl font-bold text-slate-950">Konfirmasi pilihan</h2>
+                @if ($pilihan === 'existing')
+                    <p class="mt-2 text-sm text-slate-600">KK tujuan: <strong>{{ $kkDipilih?->nomor_kk ?: 'Belum memiliki nomor KK' }}</strong></p>
+                    <form method="POST" action="{{ route('pendataan-otomatis.konfirmasi-kk') }}" class="mt-5">
+                        @csrf
+                        <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4">
+                            <input type="checkbox" name="konfirmasi_keanggotaan" value="on" required class="mt-1 size-4 accent-[#0B4677]">
+                            <span>Saya mengonfirmasi bahwa saya adalah anggota keluarga pada KK yang dipilih.</span>
+                        </label>
+                        <button type="submit" class="mt-4 min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Konfirmasi & lanjut</button>
+                    </form>
+                @else
+                    <p class="mt-2 text-sm text-slate-600">Anda akan membuat pengajuan KK baru.</p>
+                    <form method="POST" action="{{ route('pendataan-otomatis.konfirmasi-kk') }}" class="mt-5">
+                        @csrf
+                        <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Lanjut tanpa KK</button>
+                    </form>
+                @endif
+            </section>
+        @else
+            <form id="form-pendataan-otomatis" method="POST" action="{{ route('pendataan-otomatis.kirim') }}" class="mt-6 space-y-6">
+                @csrf
+                <input type="hidden" name="id_wilayah" value="{{ $alamatDipilih->id_wilayah }}">
+                <input type="hidden" name="pilihan_kk" value="{{ $pilihan }}">
+                @if ($pilihan === 'existing')
+                    <input type="hidden" name="id_kk" value="{{ $kkDipilih->id_kk }}">
+                @endif
+
+                <section class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+                    <h2 class="text-xl font-bold text-slate-950">3. Identitas dokumen</h2>
+                    <div class="mt-5 grid gap-4 md:grid-cols-2">
+                        <div>
+                            <label for="jenis_dokumen" class="mb-2 block text-sm font-semibold">Jenis Dokumen</label>
+                            <select id="jenis_dokumen" name="jenis_dokumen" required class="min-h-12 w-full rounded-xl border border-slate-300 px-4">
+                                <option value="">Pilih dokumen</option><option>KTP</option><option>SIM</option><option>KTM</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label for="foto" class="mb-2 block text-sm font-semibold">Foto / Gambar Dokumen</label>
+                            <input id="foto" name="foto" type="file" accept="image/jpeg,image/png,image/webp" capture="environment" required class="min-h-12 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                        </div>
+                    </div>
+                    <button id="tombol-ocr" type="button" class="mt-4 min-h-12 rounded-xl border border-[#0B4677] px-5 font-bold text-[#0B4677] hover:bg-[#EAF2F8]">Ekstrak dengan OCR</button>
+                    <p id="status-ocr" class="mt-3 text-sm text-slate-600" aria-live="polite"></p>
+                </section>
+
+                <section class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+                    <h2 class="text-xl font-bold text-slate-950">4. Periksa data identitas</h2>
+                    <div class="mt-5 grid gap-4 md:grid-cols-2">
+                        @if ($pilihan === 'baru')
+                            <label class="md:col-span-2">Nomor KK baru
+                                <input type="text" name="nomor_kk" inputmode="numeric" maxlength="16" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
+                            </label>
+                        @endif
+                        <label>NIK<input type="text" name="nik" inputmode="numeric" maxlength="16" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
+                        <label>Nama lengkap<input type="text" name="nama_lengkap" maxlength="150" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
+                        <label>Tempat lahir<input type="text" name="tempat_lahir" maxlength="100" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
+                        <label>Tanggal lahir<input type="date" name="tanggal_lahir" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
+                        <label>Jenis kelamin<select name="jenis_kelamin" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"><option value="">Pilih</option><option>Laki-laki</option><option>Perempuan</option></select></label>
+                        <label>Status perkawinan<select name="status_perkawinan" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"><option value="">Pilih</option><option>Belum Kawin</option><option>Kawin</option><option>Cerai Hidup</option><option>Cerai Mati</option></select></label>
+                        <label>Status hunian<select name="status_hunian" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"><option value="">Pilih</option><option value="Warga">Warga berdomisili</option><option value="Kontrak">Kontrak rumah</option><option value="Kos">Kos/kamar</option><option value="WargaTidakBerdomisili">Warga tidak berdomisili</option></select></label>
+                        <label>Peran dalam KK<select name="role_kk" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"><option value="">Pilih</option><option value="KepalaKeluarga">Kepala keluarga</option><option value="Anggota">Anggota</option></select></label>
+                        <label>Kampus<input type="text" name="kampus" maxlength="150" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
+                        <label>Golongan darah<select name="golongan_darah" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"><option value="">Tidak diketahui</option><option>A</option><option>B</option><option>AB</option><option>O</option><option>-</option></select></label>
+                        <label>Kewarganegaraan<select name="kewarganegaraan" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"><option value="">Pilih</option><option>WNI</option><option>WNA</option></select></label>
+                        <label>NIM<input type="text" name="nim" maxlength="20" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
+                        <label>Nomor SIM<input type="text" name="nomor_sim" maxlength="50" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
+                        <label>Jurusan<input type="text" name="jurusan" maxlength="150" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
+                        <label class="md:col-span-2">Alamat lengkap<textarea name="alamat_lengkap" maxlength="1000" rows="3" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3"></textarea></label>
+                    </div>
+                </section>
+
+                <section class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+                    <h2 class="text-xl font-bold text-slate-950">5. Akun & tinjau akhir</h2>
+                    <div class="mt-5 grid gap-4 md:grid-cols-2">
+                        <label>Email<input type="email" name="email" autocomplete="email" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
+                        <label>Password<input type="password" name="password" autocomplete="new-password" minlength="8" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
+                        <label>Konfirmasi Password<input type="password" name="password_confirmation" autocomplete="new-password" minlength="8" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
+                    </div>
+                </section>
+
+                <button type="submit" data-cegah-ganda class="min-h-12 w-full rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Kirim Pengajuan</button>
+            </form>
+        @endif
+    </section>
+@endsection

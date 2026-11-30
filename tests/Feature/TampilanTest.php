@@ -22,7 +22,11 @@ class TampilanTest extends TestCase
             ->assertOk()
             ->assertSee('<html lang="id"', false)
             ->assertSee('name="viewport" content="width=device-width, initial-scale=1"', false)
-            ->assertSee(route('login'), false);
+            ->assertSee(route('login'), false)
+            ->assertSee('Pendataan Otomatis', false)
+            ->assertSee(route('pendataan-otomatis.create'), false)
+            ->assertSee('Lacak Pengajuan', false)
+            ->assertSee(route('lacak.index'), false);
     }
 
     public function test_role_layouts_render_post_logout_forms_with_csrf(): void
