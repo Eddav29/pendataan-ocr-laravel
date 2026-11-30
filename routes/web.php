@@ -9,10 +9,32 @@ use App\Http\Controllers\Auth\LupaKataSandiController;
 use App\Http\Controllers\KetuaRt\DashboardController as KetuaRtDashboardController;
 use App\Http\Controllers\PendataanController;
 use App\Http\Controllers\Publik\BerandaController;
+use App\Http\Controllers\Publik\OcrController;
+use App\Http\Controllers\Publik\PelacakanPengajuanController;
+use App\Http\Controllers\Publik\PendataanOtomatisController;
 use App\Http\Controllers\Warga\DashboardController as WargaDashboardController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [BerandaController::class, 'index'])->name('beranda');
+
+Route::post('/ocr/ekstrak', [OcrController::class, 'ekstrak'])
+    ->middleware('throttle:ocr')
+    ->name('ocr.ekstrak');
+
+Route::controller(PendataanOtomatisController::class)->prefix('pendataan-otomatis')->group(function (): void {
+    Route::get('/', 'create')->name('pendataan-otomatis.create');
+    Route::post('/pilih-alamat', 'pilihAlamat')->name('pendataan-otomatis.pilih-alamat');
+    Route::post('/pilih-kk', 'pilihKk')->name('pendataan-otomatis.pilih-kk');
+    Route::post('/konfirmasi-kk', 'konfirmasiKk')->name('pendataan-otomatis.konfirmasi-kk');
+    Route::post('/kirim', 'kirim')->name('pendataan-otomatis.kirim');
+});
+
+Route::controller(PelacakanPengajuanController::class)->prefix('lacak')->group(function (): void {
+    Route::get('/', 'index')->name('lacak.index');
+    Route::post('/cari', 'cari')->middleware('throttle:login')->name('lacak.cari');
+    Route::post('/token', 'token')->middleware('throttle:login')->name('lacak.token');
+    Route::post('/revisi', 'revisi')->middleware('throttle:login')->name('lacak.revisi');
+});
 
 Route::middleware('guest')->group(function (): void {
     Route::get('/masuk', [LoginController::class, 'create'])->name('login');
@@ -56,4 +78,6 @@ Route::middleware(['auth', 'sandi.awal'])->group(function (): void {
     Route::post('/pendataan', [PendataanController::class, 'store'])->name('pendataan.store');
     Route::get('/pendataan/{pengajuan:id_pengajuan}/status', [PendataanController::class, 'status'])->name('pendataan.status');
     Route::post('/pendataan/{pengajuan:id_pengajuan}/setujui', [PendataanController::class, 'approve'])->name('pendataan.approve');
+    Route::post('/pendataan/{pengajuan:id_pengajuan}/revisi', [PendataanController::class, 'requestRevision'])->name('pendataan.revisi');
+    Route::post('/pendataan/{pengajuan:id_pengajuan}/tolak', [PendataanController::class, 'reject'])->name('pendataan.tolak');
 });

@@ -30,9 +30,21 @@ class DokumentasiApiTest extends TestCase
 
         $this->assertStringStartsWith('3.1', $document['openapi']);
         $this->assertSame(config('scramble.info.title'), $document['info']['title']);
-        $this->assertSame([], $document['paths'] ?? []);
+        $this->assertSame(url('/'), $document['servers'][0]['url']);
+        $this->assertArrayHasKey('/ocr/ekstrak', $document['paths']);
+        $operation = $document['paths']['/ocr/ekstrak']['post'];
+        $this->assertSame('Ekstrak data dokumen identitas (FR-OCR-001 sampai 015)', $operation['summary']);
+        $this->assertSame(['OCR'], $operation['tags']);
+        $requestSchema = $document['components']['schemas']['EkstrakOcrRequest'];
+        $this->assertSame(['foto', 'jenis_dokumen'], array_keys($requestSchema['properties']));
+        $this->assertSame('binary', $requestSchema['properties']['foto']['format']);
+        $this->assertContains('KTP', $document['components']['schemas']['JenisDokumen']['enum']);
+        foreach (['200', '413', '419', '422', '429'] as $status) {
+            $this->assertArrayHasKey($status, $operation['responses']);
+        }
         $this->assertArrayHasKey('sessionCookie', $document['components']['securitySchemes']);
         $this->assertArrayHasKey('csrfToken', $document['components']['securitySchemes']);
+        $this->assertArrayNotHasKey('bearerAuth', $document['components']['securitySchemes']);
     }
 
     public function test_it_serves_the_documentation_ui_in_testing(): void

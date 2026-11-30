@@ -60,6 +60,11 @@ class AppServiceProvider extends ServiceProvider
 
             return Limit::perMinute(5)->by($key);
         });
+        RateLimiter::for(
+            'ocr',
+            static fn (Request $request): Limit => Limit::perMinutes(10, 10)
+                ->by((string) $request->ip()),
+        );
 
         if (class_exists(Scramble::class)) {
             Scramble::configure()

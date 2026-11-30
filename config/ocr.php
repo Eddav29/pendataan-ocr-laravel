@@ -14,4 +14,7 @@ return [
     'min_long_side' => 800,
     'min_short_side' => 500,
     'max_pixels' => 20_000_000,
+    'tipe_diizinkan' => ['image/jpeg', 'image/png', 'image/webp'],
+    'jpeg_quality' => 85,
+    'health_timeout' => 5,
 ];

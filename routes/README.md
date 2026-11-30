@@ -7,6 +7,7 @@ Rute web didefinisikan di `web.php`. Rute menunjuk ke controller dan menetapkan 
 | URI | Metode | Nama rute | Akses dan tujuan |
 |---|---|---|---|
 | `/` | GET | `beranda` | Publik; `Publik\BerandaController`. |
+| `/ocr/ekstrak` | POST | `ocr.ekstrak` | Publik dengan sesi dan CSRF; `Publik\OcrController`, memakai `throttle:ocr`. |
 | `/masuk` | GET, POST | `login`, `login.proses` | Tamu; `LoginController`. POST memakai `throttle:login`. |
 | `/lupa-kata-sandi` | GET, POST | `password.request`, `password.email` | Tamu; `LupaKataSandiController`. POST memakai `throttle:lupa-kata-sandi`. |
 | `/atur-ulang-kata-sandi/{token}` | GET | `password.reset` | Tamu; form reset melalui `AturUlangKataSandiController`. |
@@ -27,9 +28,10 @@ Rute web didefinisikan di `web.php`. Rute menunjuk ke controller dan menetapkan 
 - Perubahan kata sandi mensyaratkan login dan akun aktif. Middleware `sandi.awal` tidak diterapkan ke grup penggantian kata sandi agar pengguna dapat menyelesaikan kewajiban mengganti kata sandi awal.
 - Dashboard membatasi peran secara eksplisit. Rute pendataan menggunakan autentikasi dan `sandi.awal`; otorisasi operasi persetujuan diperiksa pada alur controller.
 - Rute logout hanya menerima POST.
+- OCR tersedia untuk tamu maupun pengguna login. Foto dinormalisasi dan disimpan sementara di disk privat; kegagalan layanan mengembalikan mode manual.
 
 Rute penggantian kata sandi akun dan dashboard diberi anotasi `[PROPOSED]` pada `web.php`; tanda tersebut dipertahankan dari komentar sumber untuk membedakannya sebagai rute usulan.
 
 ## Dokumentasi API
 
-Scramble menyediakan `/docs/api` dan `/docs/api.json` hanya untuk lingkungan lokal dan testing. Itu adalah dokumentasi, bukan bukti bahwa endpoint API aplikasi sudah didefinisikan. Konvensi endpoint JSON internal tetap tercatat di [README utama](../README.md).
+Scramble menyediakan `/docs/api` dan `/docs/api.json` hanya untuk lingkungan lokal dan testing. Endpoint `POST /ocr/ekstrak` didokumentasikan dengan skema multipart dan CSRF. Konvensi endpoint JSON internal tetap tercatat di [README utama](../README.md).

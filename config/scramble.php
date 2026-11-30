@@ -120,7 +120,9 @@ return [
      * ],
      * ```
      */
-    'servers' => null,
+    'servers' => [
+        'Local' => '/',
+    ],
 
     /**
      * Determines how Scramble stores the descriptions of enum cases.
