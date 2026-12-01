@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\JenisKelamin;
+use App\Enums\KategoriPenghuni;
 use App\Enums\RoleKk;
 use App\Enums\StatusHunian;
 use App\Enums\StatusPerkawinan;
@@ -26,8 +27,9 @@ class DataUsulan extends Model
         'tanggal_lahir_usulan', 'jenis_kelamin_usulan', 'status_perkawinan_usulan',
         'status_hunian', 'kampus_usulan', 'keterangan_kamar_usulan', 'kk_tujuan',
         'wilayah_usulan', 'role_kk_usulan', 'nomor_kk_usulan', 'golongan_darah',
-        'kewarganegaraan', 'berlaku_sampai', 'nim', 'nomor_sim',
+        'kewarganegaraan', 'berlaku_sampai', 'nim', 'nomor_sim', 'golongan_sim',
         'jurusan', 'alamat_lengkap', 'alamat_kartu',
+        'kategori_penghuni', 'program_studi', 'pekerjaan', 'organisasi_perusahaan',
     ];
 
     protected function casts(): array
@@ -39,6 +41,7 @@ class DataUsulan extends Model
             'status_hunian' => StatusHunian::class,
             'role_kk_usulan' => RoleKk::class,
             'berlaku_sampai' => 'date',
+            'kategori_penghuni' => KategoriPenghuni::class,
         ];
     }
 

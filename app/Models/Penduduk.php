@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\JenisKelamin;
+use App\Enums\KategoriPenghuni;
 use App\Enums\RoleKk;
 use App\Enums\StatusHunian;
 use App\Enums\StatusPerkawinan;
@@ -26,8 +27,9 @@ class Penduduk extends Model
         'nik', 'nama_lengkap', 'tempat_lahir', 'tanggal_lahir', 'jenis_kelamin',
         'status_perkawinan', 'status_hunian', 'role_kk', 'kampus',
         'keterangan_kamar', 'id_kk', 'id_wilayah', 'golongan_darah',
-        'kewarganegaraan', 'berlaku_sampai', 'nim', 'nomor_sim',
+        'kewarganegaraan', 'berlaku_sampai', 'nim', 'nomor_sim', 'golongan_sim',
         'jurusan', 'alamat_lengkap', 'alamat_kartu',
+        'kategori_penghuni', 'program_studi', 'pekerjaan', 'organisasi_perusahaan',
     ];
 
     protected function casts(): array
@@ -39,6 +41,7 @@ class Penduduk extends Model
             'status_hunian' => StatusHunian::class,
             'role_kk' => RoleKk::class,
             'berlaku_sampai' => 'date',
+            'kategori_penghuni' => KategoriPenghuni::class,
         ];
     }
 
