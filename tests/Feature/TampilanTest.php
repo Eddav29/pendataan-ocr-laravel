@@ -106,4 +106,82 @@ class TampilanTest extends TestCase
 
         $this->actingAs($user)->get(route('beranda'))->assertOk();
     }
+
+    public function test_public_landing_page_has_mobile_drawer_and_no_dashboard_bottom_navigation(): void
+    {
+        $this->get(route('beranda'))
+            ->assertOk()
+            ->assertSee('data-nav-toggle', false)
+            ->assertSee('id="nav-publik-drawer"', false)
+            ->assertDontSee('aria-label="Navigasi bawah"', false);
+    }
+
+    public function test_warga_dashboard_displays_masked_nik_and_isolates_other_residents_data(): void
+    {
+        $pendudukSaya = Penduduk::factory()->create([
+            'nik' => '3573011234567890',
+            'nama_lengkap' => 'Budi Santoso',
+        ]);
+        $pendudukLain = Penduduk::factory()->create([
+            'nik' => '3573019876543210',
+            'nama_lengkap' => 'Warga Lain Rahasia',
+        ]);
+        $warga = User::factory()->create([
+            'role_user' => RoleUser::Warga,
+            'status_aktif' => StatusAkun::Aktif,
+            'id_penduduk' => $pendudukSaya->id_penduduk,
+        ]);
+
+        $this->actingAs($warga)
+            ->get(route('warga.dashboard', ['bagian' => 'profil']))
+            ->assertOk()
+            ->assertSee('Budi Santoso')
+            ->assertSee('3573************')
+            ->assertDontSee('3573011234567890')
+            ->assertDontSee($pendudukLain->nama_lengkap)
+            ->assertSee('aria-label="Navigasi bawah"', false)
+            ->assertSee('data-sidebar-toggle', false)
+            ->assertSee('data-more-toggle', false);
+
+        $this->actingAs($warga)
+            ->get(route('warga.dashboard', ['bagian' => 'administrasi']))
+            ->assertOk()
+            ->assertSee('Buka Layanan Administrasi');
+
+        $this->actingAs($warga)
+            ->get(route('ketua-rt.dashboard'))
+            ->assertForbidden();
+    }
+
+    public function test_ketua_rt_dashboard_displays_stats_masked_nik_and_enforces_role(): void
+    {
+        $penduduk = Penduduk::factory()->create([
+            'nik' => '3573055566778899',
+            'nama_lengkap' => 'Siti Aminah',
+        ]);
+        $ketua = User::factory()->ketuaRt()->create(['status_aktif' => StatusAkun::Aktif]);
+
+        $this->actingAs($ketua)
+            ->get(route('ketua-rt.dashboard'))
+            ->assertOk()
+            ->assertSee('Penduduk Terdaftar')
+            ->assertSee('aria-label="Navigasi bawah"', false)
+            ->assertSee('data-sidebar-toggle', false);
+
+        $this->actingAs($ketua)
+            ->get(route('ketua-rt.dashboard', ['bagian' => 'penduduk']))
+            ->assertOk()
+            ->assertSee($penduduk->nama_lengkap)
+            ->assertSee('3573************')
+            ->assertDontSee('3573055566778899');
+
+        $this->actingAs($ketua)
+            ->get(route('ketua-rt.dashboard', ['bagian' => 'kk']))
+            ->assertOk()
+            ->assertSee('Kartu Keluarga');
+
+        $this->actingAs($ketua)
+            ->get(route('warga.dashboard'))
+            ->assertForbidden();
+    }
 }

@@ -122,7 +122,7 @@
                                     </label>
                                     <label>Status hunian
                                         <select name="status_hunian" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
-                                            @foreach (['Warga' => 'Warga berdomisili', 'Kontrak' => 'Kontrak rumah', 'Kos' => 'Kos/kamar', 'WargaTidakBerdomisili' => 'Warga tidak berdomisili'] as $nilai => $label)
+                                            @foreach (['Tetap' => 'Penduduk tetap', 'Kontrak' => 'Kontrak rumah', 'Kos' => 'Kos/kamar'] as $nilai => $label)
                                                 <option value="{{ $nilai }}" @selected($pengajuan->dataUsulan?->status_hunian?->value === $nilai)>{{ $label }}</option>
                                             @endforeach
                                         </select>

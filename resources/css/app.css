@@ -5,4 +5,55 @@
 
 @theme {
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+
+    --color-brand-primary: #0B4677;
+    --color-brand-deep: #12385A;
+    --color-brand-cream: #F5EBD8;
+    --color-brand-soft: #EAF2F8;
+    --color-surface: #FFFFFF;
+    --color-ink: #1E293B;
+    --color-ink-muted: #64748B;
+    --color-line: #E2E8F0;
+}
+
+@layer base {
+    html {
+        color: var(--color-ink);
+        background-color: var(--color-surface);
+        -webkit-tap-highlight-color: rgba(11, 70, 119, 0.12);
+    }
+
+    h1, h2, h3, h4 {
+        scroll-margin-top: 5rem;
+    }
+
+    button,
+    a,
+    [role="button"] {
+        touch-action: manipulation;
+    }
+}
+
+.safe-area-bottom {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.safe-area-main-bottom {
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1024px) {
+    .safe-area-main-bottom {
+        padding-bottom: 2.5rem;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
 }

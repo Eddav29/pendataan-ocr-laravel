@@ -6,13 +6,18 @@ use App\Http\Controllers\Auth\AturUlangKataSandiController;
 use App\Http\Controllers\Auth\GantiKataSandiController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LupaKataSandiController;
+use App\Http\Controllers\KartuKeluargaController;
 use App\Http\Controllers\KetuaRt\DashboardController as KetuaRtDashboardController;
+use App\Http\Controllers\KetuaRt\LaporanController as KetuaRtLaporanController;
+use App\Http\Controllers\KetuaRt\LayananAdministrasiController as KetuaRtLayananController;
+use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\PendataanController;
 use App\Http\Controllers\Publik\BerandaController;
 use App\Http\Controllers\Publik\OcrController;
 use App\Http\Controllers\Publik\PelacakanPengajuanController;
 use App\Http\Controllers\Publik\PendataanOtomatisController;
 use App\Http\Controllers\Warga\DashboardController as WargaDashboardController;
+use App\Http\Controllers\Warga\LayananAdministrasiController as WargaLayananController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [BerandaController::class, 'index'])->name('beranda');
@@ -24,6 +29,8 @@ Route::post('/ocr/ekstrak', [OcrController::class, 'ekstrak'])
 Route::controller(PendataanOtomatisController::class)->prefix('pendataan-otomatis')->group(function (): void {
     Route::get('/', 'create')->name('pendataan-otomatis.create');
     Route::post('/pilih-alamat', 'pilihAlamat')->name('pendataan-otomatis.pilih-alamat');
+    Route::post('/pilih-status-hunian', 'pilihStatusHunian')->name('pendataan-otomatis.pilih-status-hunian');
+    Route::post('/pilih-kategori', 'pilihKategori')->name('pendataan-otomatis.pilih-kategori');
     Route::post('/pilih-kk', 'pilihKk')->name('pendataan-otomatis.pilih-kk');
     Route::post('/konfirmasi-kk', 'konfirmasiKk')->name('pendataan-otomatis.konfirmasi-kk');
     Route::post('/kirim', 'kirim')->name('pendataan-otomatis.kirim');
@@ -56,6 +63,12 @@ Route::post('/keluar', [LoginController::class, 'destroy'])
     ->middleware('auth')
     ->name('logout');
 
+Route::middleware(['auth', 'akun.aktif', 'sandi.awal'])->group(function (): void {
+    Route::get('/notifikasi', [NotifikasiController::class, 'index'])->name('notifikasi.index');
+    Route::post('/notifikasi/baca-semua', [NotifikasiController::class, 'bacaSemua'])->name('notifikasi.baca-semua');
+    Route::post('/notifikasi/{notifikasi}/baca', [NotifikasiController::class, 'baca'])->name('notifikasi.baca');
+});
+
 // [PROPOSED] Rute akun untuk mengganti kata sandi, termasuk kata sandi awal.
 Route::middleware(['auth', 'akun.aktif'])->group(function (): void {
     Route::get('/akun/kata-sandi', [GantiKataSandiController::class, 'edit'])
@@ -69,9 +82,61 @@ Route::middleware(['auth', 'akun.aktif'])->group(function (): void {
 Route::get('/warga/dashboard', [WargaDashboardController::class, 'index'])
     ->middleware(['auth', 'akun.aktif', 'peran:Warga', 'sandi.awal'])
     ->name('warga.dashboard');
+Route::middleware(['auth', 'akun.aktif', 'peran:Warga', 'sandi.awal'])->group(function (): void {
+    Route::get('/warga/kk/{kartuKeluarga:id_kk}', [KartuKeluargaController::class, 'show'])
+        ->name('warga.kk.show');
+    Route::get('/warga/kk/{kartuKeluarga:id_kk}/anggota/tambah', [KartuKeluargaController::class, 'createAnggota'])
+        ->name('warga.kk.anggota.create');
+    Route::post('/warga/kk/{kartuKeluarga:id_kk}/anggota', [KartuKeluargaController::class, 'storeAnggota'])
+        ->name('warga.kk.anggota.store');
+    Route::get('/warga/layanan', [WargaLayananController::class, 'index'])
+        ->name('warga.layanan.index');
+    Route::get('/warga/layanan/{layanan:id_layanan}/ajukan', [WargaLayananController::class, 'create'])
+        ->name('warga.layanan.create');
+    Route::post('/warga/layanan/{layanan:id_layanan}', [WargaLayananController::class, 'store'])
+        ->name('warga.layanan.store');
+    Route::get('/warga/layanan/pengajuan/{pengajuan:id_pengajuan_layanan}', [WargaLayananController::class, 'show'])
+        ->name('warga.layanan.show');
+    Route::post('/warga/layanan/pengajuan/{pengajuan:id_pengajuan_layanan}/revisi', [WargaLayananController::class, 'revisi'])
+        ->name('warga.layanan.revisi');
+    Route::get('/warga/layanan/pengajuan/{idPengajuan}/dokumen/{idDokumen}', [WargaLayananController::class, 'unduh'])
+        ->name('warga.layanan.dokumen');
+});
 Route::get('/ketua-rt/dashboard', [KetuaRtDashboardController::class, 'index'])
     ->middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])
     ->name('ketua-rt.dashboard');
+Route::middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])->group(function (): void {
+    Route::get('/ketua-rt/kk/{kartuKeluarga:id_kk}', [KartuKeluargaController::class, 'show'])
+        ->name('ketua-rt.kk.show');
+    Route::get('/ketua-rt/kk/{kartuKeluarga:id_kk}/anggota/tambah', [KartuKeluargaController::class, 'createAnggota'])
+        ->name('ketua-rt.kk.anggota.create');
+    Route::post('/ketua-rt/kk/{kartuKeluarga:id_kk}/anggota', [KartuKeluargaController::class, 'storeAnggota'])
+        ->name('ketua-rt.kk.anggota.store');
+    Route::post('/ketua-rt/kk/{idKk}/anggota/{idPenduduk}/keluarkan', [KartuKeluargaController::class, 'keluarkanAnggota'])
+        ->name('ketua-rt.kk.anggota.keluarkan');
+    Route::post('/ketua-rt/kk/{idKk}/anggota/{idPenduduk}/pindahkan', [KartuKeluargaController::class, 'pindahkanAnggota'])
+        ->name('ketua-rt.kk.anggota.pindahkan');
+    Route::post('/ketua-rt/kk/{idKk}/anggota/{idPenduduk}/kepala', [KartuKeluargaController::class, 'tetapkanKepala'])
+        ->name('ketua-rt.kk.anggota.kepala');
+    Route::get('/ketua-rt/layanan', [KetuaRtLayananController::class, 'index'])
+        ->name('ketua-rt.layanan.index');
+    Route::get('/ketua-rt/layanan/pengajuan/{pengajuan:id_pengajuan_layanan}', [KetuaRtLayananController::class, 'show'])
+        ->name('ketua-rt.layanan.show');
+    Route::post('/ketua-rt/layanan/pengajuan/{pengajuan:id_pengajuan_layanan}/proses', [KetuaRtLayananController::class, 'proses'])
+        ->name('ketua-rt.layanan.proses');
+    Route::post('/ketua-rt/layanan/pengajuan/{pengajuan:id_pengajuan_layanan}/revisi', [KetuaRtLayananController::class, 'revisi'])
+        ->name('ketua-rt.layanan.revisi');
+    Route::post('/ketua-rt/layanan/pengajuan/{pengajuan:id_pengajuan_layanan}/tolak', [KetuaRtLayananController::class, 'tolak'])
+        ->name('ketua-rt.layanan.tolak');
+    Route::post('/ketua-rt/layanan/pengajuan/{pengajuan:id_pengajuan_layanan}/selesai', [KetuaRtLayananController::class, 'selesai'])
+        ->name('ketua-rt.layanan.selesai');
+    Route::get('/ketua-rt/layanan/pengajuan/{idPengajuan}/dokumen/{idDokumen}', [KetuaRtLayananController::class, 'unduh'])
+        ->name('ketua-rt.layanan.dokumen');
+    Route::get('/ketua-rt/laporan', [KetuaRtLaporanController::class, 'index'])
+        ->name('ketua-rt.laporan.index');
+    Route::get('/ketua-rt/laporan/export.csv', [KetuaRtLaporanController::class, 'exportCsv'])
+        ->name('ketua-rt.laporan.export');
+});
 
 Route::middleware(['auth', 'sandi.awal'])->group(function (): void {
     Route::get('/pendataan', [PendataanController::class, 'create'])->name('pendataan.create');
