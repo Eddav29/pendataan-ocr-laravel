@@ -13,7 +13,7 @@
         <div class="flex shrink-0 items-center gap-2">
             <x-ui.status-badge :status="$user->status_aktif" />
             <a
-                href="{{ route('akun.kata-sandi') }}"
+                href="{{ route('akun.profil') }}"
                 class="inline-flex min-h-11 items-center rounded-xl border border-[#E2E8F0] bg-white px-4 text-sm font-semibold text-[#0B4677] transition-colors hover:bg-[#EAF2F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]"
             >
                 Pengaturan Akun

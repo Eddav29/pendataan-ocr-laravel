@@ -86,13 +86,13 @@
                         @endif
                     </a>
                     <a
-                        href="{{ route('akun.kata-sandi') }}"
-                        @if(request()->routeIs('akun.kata-sandi')) aria-current="page" @endif
-                        title="{{ __('pendataan.ui.ganti_kata_sandi', [], 'id') }}"
-                        class="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677] {{ request()->routeIs('akun.kata-sandi') ? 'bg-[#0B4677] text-white' : 'text-[#1E293B] hover:bg-[#EAF2F8] hover:text-[#0B4677]' }}"
+                        href="{{ route('akun.profil') }}"
+                        @if(request()->routeIs('akun.profil')) aria-current="page" @endif
+                        title="Profil akun"
+                        class="flex min-h-11 items-center gap-3 rounded-xl px-3 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677] {{ request()->routeIs('akun.profil') ? 'bg-[#0B4677] text-white' : 'text-[#1E293B] hover:bg-[#EAF2F8] hover:text-[#0B4677]' }}"
                     >
                         <x-ui.ikon nama="key" kelas="size-5 shrink-0" />
-                        <span data-sidebar-label class="truncate">{{ __('pendataan.ui.ganti_kata_sandi', [], 'id') }}</span>
+                        <span data-sidebar-label class="truncate">Profil akun</span>
                     </a>
                     <form method="POST" action="{{ route('logout') }}">
                         @csrf
@@ -225,11 +225,11 @@
                 @endforeach
 
                 <a
-                    href="{{ route('akun.kata-sandi') }}"
+                    href="{{ route('akun.profil') }}"
                     class="flex min-h-12 items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold text-[#1E293B] transition-colors hover:bg-[#EAF2F8] hover:text-[#0B4677] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]"
                 >
                     <x-ui.ikon nama="key" kelas="size-5 shrink-0" />
-                    <span>{{ __('pendataan.ui.ganti_kata_sandi', [], 'id') }}</span>
+                    <span>Profil akun</span>
                 </a>
 
                 <form method="POST" action="{{ route('logout') }}" class="pt-2">
