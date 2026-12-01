@@ -101,11 +101,11 @@
                 <h2 class="font-bold text-[#1E293B]">Distribusi Wilayah dan Blok</h2>
             </div>
             <div class="overflow-x-auto">
-                <table class="min-w-full divide-y divide-[#E2E8F0] text-left text-sm">
-                    <thead class="bg-[#EAF2F8]/60 text-xs uppercase text-[#64748B]"><tr><th class="px-5 py-3">Wilayah</th><th class="px-5 py-3">Penduduk</th><th class="px-5 py-3">KK</th></tr></thead>
+                <table data-report-table class="min-w-full divide-x divide-y divide-[#E2E8F0] border border-[#E2E8F0] text-center align-middle text-sm">
+                    <thead class="border-b-2 border-[#E2E8F0] bg-[#EAF2F8]/60 text-xs uppercase text-[#64748B]"><tr><th class="px-5 py-3">Wilayah</th><th class="px-5 py-3">Penduduk</th><th class="px-5 py-3">KK</th></tr></thead>
                     <tbody class="divide-y divide-[#E2E8F0]">
                         @forelse ($laporan['wilayah'] as $wilayah)
-                            <tr><td class="px-5 py-3 font-medium">{{ $wilayah['nama'] }}</td><td class="px-5 py-3 tabular-nums">{{ $wilayah['penduduk'] }}</td><td class="px-5 py-3 tabular-nums">{{ $wilayah['kk'] }}</td></tr>
+                            <tr class="transition-colors hover:bg-[#EAF2F8]/40"><td class="px-5 py-3 font-medium">{{ $wilayah['nama'] }}</td><td class="px-5 py-3 tabular-nums">{{ $wilayah['penduduk'] }}</td><td class="px-5 py-3 tabular-nums">{{ $wilayah['kk'] }}</td></tr>
                         @empty
                             <tr><td colspan="3" class="px-5 py-6 text-center text-[#64748B]">Belum ada data wilayah.</td></tr>
                         @endforelse

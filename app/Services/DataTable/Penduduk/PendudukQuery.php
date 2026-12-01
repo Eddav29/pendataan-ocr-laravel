@@ -30,18 +30,19 @@ final class PendudukQuery
         return $this->pagination->paginate($this->build($filters), $filters['per_page'] ?? 10);
     }
 
+    /** @return array{total: Builder, filtered: Builder} */
+    public function queries(array $filters): array
+    {
+        $total = $this->base();
+        $filtered = $this->build($filters);
+
+        return ['total' => $total, 'filtered' => $filtered];
+    }
+
     /** @param array<string, mixed> $filters */
     public function build(array $filters): Builder
     {
-        $query = Penduduk::query()
-            ->select([
-                'id_penduduk', 'nik', 'nama_lengkap', 'jenis_kelamin', 'status_hunian',
-                'role_kk', 'id_kk', 'id_wilayah', 'created_at',
-            ])
-            ->with([
-                'wilayah:id_wilayah,nama_jalan,nomor_rumah,blok',
-                'kartuKeluarga:id_kk,nomor_kk',
-            ]);
+        $query = $this->base();
 
         $query = $this->search->apply(
             $query,
@@ -59,9 +60,22 @@ final class PendudukQuery
             $query,
             $filters['sort'] ?? null,
             $filters['direction'] ?? null,
-            ['nama_lengkap' => 'nama_lengkap', 'tanggal_pendataan' => 'created_at'],
-            'created_at',
-        );
+            ['nama_lengkap' => 'nama_lengkap', 'tanggal_pendataan' => 'updated_at'],
+            'updated_at',
+        )->orderBy('id_penduduk', 'desc');
+    }
+
+    private function base(): Builder
+    {
+        return Penduduk::query()
+            ->select([
+                'id_penduduk', 'nik', 'nama_lengkap', 'jenis_kelamin', 'status_hunian',
+                'role_kk', 'id_kk', 'id_wilayah', 'created_at', 'updated_at',
+            ])
+            ->with([
+                'wilayah:id_wilayah,nama_jalan,nomor_rumah,blok',
+                'kartuKeluarga:id_kk,nomor_kk',
+            ]);
     }
 
     /** @return array<string, list<string>> */

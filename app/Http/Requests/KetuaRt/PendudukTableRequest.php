@@ -20,6 +20,11 @@ class PendudukTableRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'draw' => ['nullable', 'integer', 'min:0'],
+            'start' => ['nullable', 'integer', 'min:0'],
+            'length' => ['nullable', Rule::in([10, 25, 50, 100, '10', '25', '50', '100'])],
+            'search' => ['nullable', 'array'],
+            'search.value' => ['nullable', 'string', 'max:100'],
             'cari' => ['nullable', 'string', 'max:100'],
             'status_hunian' => ['nullable', Rule::enum(StatusHunian::class)],
             'jenis_kelamin' => ['nullable', Rule::enum(JenisKelamin::class)],

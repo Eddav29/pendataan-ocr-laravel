@@ -48,6 +48,112 @@
     }
 }
 
+table[data-datatable] {
+    width: 100% !important;
+    table-layout: auto;
+    border: 1px solid var(--color-line);
+    border-collapse: separate;
+    border-spacing: 0;
+    text-align: center;
+}
+
+table[data-datatable] th,
+table[data-datatable] td {
+    border-right: 1px solid var(--color-line);
+    border-bottom: 1px solid var(--color-line);
+    text-align: center;
+    vertical-align: middle;
+}
+
+table[data-datatable] th:last-child,
+table[data-datatable] td:last-child {
+    border-right: 0;
+}
+
+table[data-datatable] tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+table[data-datatable] thead th {
+    border-bottom: 2px solid var(--color-line);
+    background-color: color-mix(in srgb, var(--color-brand-soft) 60%, white);
+}
+
+table[data-datatable] tbody tr {
+    transition: background-color 150ms ease;
+}
+
+table[data-datatable] tbody tr:hover {
+    background-color: color-mix(in srgb, var(--color-brand-soft) 38%, white);
+}
+
+table[data-datatable] td:last-child {
+    width: 1%;
+    white-space: nowrap;
+}
+
+[data-row-actions] svg {
+    width: 1rem;
+    height: 1rem;
+}
+
+.dt-container {
+    padding: 1rem;
+    color: var(--color-ink-muted);
+    font-size: 0.875rem;
+}
+
+.dt-layout-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+}
+
+.dt-length select,
+.dt-search input,
+.dt-paging-button {
+    min-height: 2.5rem;
+    border: 1px solid var(--color-line);
+    border-radius: 0.75rem;
+    background: var(--color-surface);
+    padding: 0.5rem 0.75rem;
+}
+
+.dt-search input {
+    margin-left: 0.5rem;
+    min-width: min(18rem, 70vw);
+}
+
+.dt-paging-button {
+    margin-left: 0.25rem;
+    cursor: pointer;
+}
+
+.dt-paging-button.current {
+    border-color: var(--color-brand-primary);
+    background: var(--color-brand-primary);
+    color: white;
+}
+
+.dt-paging-button.disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+}
+
+@media (max-width: 640px) {
+    .dt-layout-cell {
+        width: 100%;
+    }
+
+    .dt-search input {
+        width: 100%;
+        margin: 0.5rem 0 0;
+    }
+}
+
 @media (prefers-reduced-motion: reduce) {
     *,
     *::before,

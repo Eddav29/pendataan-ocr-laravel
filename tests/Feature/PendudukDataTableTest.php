@@ -69,6 +69,19 @@ test('data penduduk menerapkan kombinasi filter dan tanggal pendataan', function
         ->assertDontSee('Penduduk Filter Tidak Cocok');
 });
 
+test('DataTable Penduduk mengurutkan pembaruan terbaru lebih dahulu secara default', function () {
+    $lama = Penduduk::factory()->create(['nama_lengkap' => 'Penduduk Lama Sintetis']);
+    $baru = Penduduk::factory()->create(['nama_lengkap' => 'Penduduk Baru Sintetis']);
+
+    $lama->forceFill(['updated_at' => '2026-01-01 10:00:00'])->saveQuietly();
+    $baru->forceFill(['updated_at' => '2026-02-01 10:00:00'])->saveQuietly();
+
+    $this->actingAs(ketuaRtUntukDataTable())
+        ->getJson(route('ketua-rt.penduduk.data', ['draw' => 1, 'start' => 0, 'length' => 10]))
+        ->assertOk()
+        ->assertJsonPath('data.0.nama', 'Penduduk Baru Sintetis');
+});
+
 test('parameter sorting yang tidak diizinkan ditolak', function () {
     $this->actingAs(ketuaRtUntukDataTable())
         ->get(route('ketua-rt.dashboard', ['bagian' => 'penduduk', 'sort' => 'nik']))

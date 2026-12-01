@@ -1,3 +1,5 @@
+import './datatables';
+
 document.addEventListener('submit', (event) => {
     const form = event.target;
 

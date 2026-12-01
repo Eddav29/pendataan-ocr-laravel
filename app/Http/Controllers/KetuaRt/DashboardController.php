@@ -5,14 +5,28 @@ declare(strict_types=1);
 namespace App\Http\Controllers\KetuaRt;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\KetuaRt\KartuKeluargaTableRequest;
+use App\Http\Requests\KetuaRt\LayananAdministrasiTableRequest;
+use App\Http\Requests\KetuaRt\PendudukManageRequest;
 use App\Http\Requests\KetuaRt\PendudukTableRequest;
+use App\Http\Requests\KetuaRt\PengajuanPendataanTableRequest;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
+use App\Models\PengajuanLayanan;
 use App\Models\PengajuanPendataan;
 use App\Models\User;
+use App\Models\Wilayah;
 use App\Services\DataTable\ExportService;
 use App\Services\DataTable\Penduduk\PendudukQuery;
+use App\Services\DataTable\Query\KartuKeluargaQuery;
+use App\Services\DataTable\Query\LayananAdministrasiQuery;
+use App\Services\DataTable\Query\PengajuanPendataanQuery;
+use App\Services\DataTable\ServerSideService;
+use App\Services\Penduduk\PendudukManagementService;
 use App\Support\Masker;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -93,10 +107,150 @@ class DashboardController extends Controller
             'pendudukFilter' => $request->filters(),
             'pendudukOptions' => PendudukQuery::options(),
             'daftarKk' => $daftarKk,
+            'wilayahPilihan' => Wilayah::query()->select(['id_wilayah', 'nama_jalan', 'nomor_rumah', 'blok'])->orderBy('nama_jalan')->orderBy('nomor_rumah')->get(),
             'kataCari' => $kataCari,
             'statusFilter' => $statusFilter,
             'notifikasiTerbaru' => $user->notifications()->latest()->limit(5)->get(),
         ]);
+    }
+
+    public function pendudukData(PendudukTableRequest $request, PendudukQuery $query, ServerSideService $server): JsonResponse
+    {
+        $payload = $server->respond($request, function (array $filters) use ($query): array {
+            $filters['cari'] = $filters['search']['value'] ?? ($filters['cari'] ?? null);
+
+            return $query->queries($filters);
+        }, static function (Penduduk $penduduk, int $nomor): array {
+            $nomorKk = $penduduk->kartuKeluarga?->nomor_kk;
+
+            return [
+                'no' => $nomor,
+                'id' => $penduduk->id_penduduk,
+                'nama' => $penduduk->nama_lengkap,
+                'nik' => Masker::nik($penduduk->nik) ?? '—',
+                'nomor_kk' => $nomorKk ? substr($nomorKk, 0, 4).str_repeat('*', max(0, strlen($nomorKk) - 4)) : '—',
+                'jenis_kelamin' => $penduduk->jenis_kelamin?->value,
+                'status_hunian' => $penduduk->status_hunian?->value,
+                'status_kk' => $penduduk->role_kk?->value,
+                'tanggal_pendataan' => $penduduk->created_at?->format('d-m-Y'),
+                'umur' => $penduduk->tanggal_lahir?->age,
+                'detail_url' => route('ketua-rt.penduduk.show', $penduduk),
+                'edit_url' => route('ketua-rt.penduduk.edit', $penduduk),
+                'delete_url' => route('ketua-rt.penduduk.destroy', $penduduk),
+            ];
+        });
+
+        return response()->json($payload);
+    }
+
+    public function kartuKeluargaData(KartuKeluargaTableRequest $request, KartuKeluargaQuery $query, ServerSideService $server): JsonResponse
+    {
+        return response()->json($server->respond($request, fn (array $filters): array => $query->queries($filters), static function (KartuKeluarga $kk, int $nomor): array {
+            $wilayah = $kk->wilayah;
+            $nomorKk = $kk->nomor_kk;
+
+            return [
+                'no' => $nomor,
+                'id' => $kk->id_kk,
+                'nomor_kk' => $nomorKk ? substr($nomorKk, 0, 4).str_repeat('*', max(0, strlen($nomorKk) - 4)) : 'Belum bernomor',
+                'kepala_keluarga' => $kk->kepalaKeluarga?->nama_lengkap ?? '—',
+                'wilayah' => $wilayah ? trim($wilayah->nama_jalan.' No. '.$wilayah->nomor_rumah.' (Blok '.$wilayah->blok.')') : '—',
+                'jumlah_anggota' => $kk->anggota_count,
+                'tanggal_pendataan' => $kk->created_at?->format('d-m-Y'),
+                'detail_url' => route('ketua-rt.kk.show', $kk),
+            ];
+        }));
+    }
+
+    public function pengajuanPendataanData(PengajuanPendataanTableRequest $request, PengajuanPendataanQuery $query, ServerSideService $server): JsonResponse
+    {
+        return response()->json($server->respond($request, fn (array $filters): array => $query->queries($filters), static function (PengajuanPendataan $item, int $nomor): array {
+            return [
+                'no' => $nomor,
+                'id' => $item->id_pengajuan,
+                'kode' => $item->kode_pengajuan ?: $item->nomor_registrasi,
+                'jenis' => $item->jenis_pengajuan?->value,
+                'nama' => $item->dataUsulan?->nama_lengkap_usulan ?? 'Nama belum tersedia',
+                'nik' => Masker::nik($item->dataUsulan?->nik) ?? '—',
+                'nomor_kk' => $item->kkTarget?->nomor_kk ? substr($item->kkTarget->nomor_kk, 0, 4).str_repeat('*', max(0, strlen($item->kkTarget->nomor_kk) - 4)) : '—',
+                'status' => $item->status?->value,
+                'tanggal' => $item->tanggal_pengajuan?->format('d-m-Y H:i'),
+                'detail_url' => route('pendataan.status', $item),
+                'approve_url' => route('pendataan.approve', $item),
+                'revision_url' => route('pendataan.revisi', $item),
+                'reject_url' => route('pendataan.tolak', $item),
+                'can_act' => in_array($item->status?->value, ['Pending', 'Revisi'], true),
+            ];
+        }));
+    }
+
+    public function layananAdministrasiData(LayananAdministrasiTableRequest $request, LayananAdministrasiQuery $query, ServerSideService $server): JsonResponse
+    {
+        return response()->json($server->respond($request, fn (array $filters): array => $query->queries($filters), static function (PengajuanLayanan $item, int $nomor): array {
+            return [
+                'no' => $nomor,
+                'id' => $item->id_pengajuan_layanan,
+                'kode' => $item->kode_pengajuan,
+                'layanan' => $item->layanan?->nama ?? '—',
+                'pemohon' => $item->pemohon?->nama ?? '—',
+                'penduduk' => $item->penduduk?->nama_lengkap ?? '—',
+                'status' => $item->status?->value,
+                'tanggal' => $item->tanggal_pengajuan?->format('d-m-Y H:i'),
+                'detail_url' => route('ketua-rt.layanan.show', $item),
+            ];
+        }));
+    }
+
+    public function createPenduduk(): View
+    {
+        return view('ketua-rt.penduduk.form', [
+            'penduduk' => null,
+            'daftarWilayah' => Wilayah::query()->orderBy('nama_jalan')->orderBy('nomor_rumah')->get(),
+            'daftarKk' => KartuKeluarga::query()->with('wilayah:id_wilayah,nama_jalan,nomor_rumah,blok')->orderBy('nomor_kk')->get(),
+        ]);
+    }
+
+    public function storePenduduk(PendudukManageRequest $request, PendudukManagementService $service): RedirectResponse
+    {
+        $service->create($request->validatedData());
+
+        return redirect()->route('ketua-rt.dashboard', ['bagian' => 'penduduk'])
+            ->with('status', 'Penduduk berhasil ditambahkan.');
+    }
+
+    public function showPenduduk(Penduduk $penduduk): View
+    {
+        $penduduk->load(['wilayah', 'kartuKeluarga.wilayah', 'user']);
+
+        return view('ketua-rt.penduduk.show', ['penduduk' => $penduduk]);
+    }
+
+    public function editPenduduk(Penduduk $penduduk): View
+    {
+        $penduduk->load(['wilayah', 'kartuKeluarga']);
+
+        return view('ketua-rt.penduduk.form', [
+            'penduduk' => $penduduk,
+            'daftarWilayah' => Wilayah::query()->orderBy('nama_jalan')->orderBy('nomor_rumah')->get(),
+            'daftarKk' => KartuKeluarga::query()->with('wilayah:id_wilayah,nama_jalan,nomor_rumah,blok')->orderBy('nomor_kk')->get(),
+        ]);
+    }
+
+    public function updatePenduduk(PendudukManageRequest $request, Penduduk $penduduk, PendudukManagementService $service): RedirectResponse
+    {
+        $service->update($penduduk, $request->validatedData());
+
+        return redirect()->route('ketua-rt.penduduk.show', $penduduk)
+            ->with('status', 'Data penduduk berhasil diperbarui.');
+    }
+
+    public function destroyPenduduk(Request $request, Penduduk $penduduk, PendudukManagementService $service): RedirectResponse
+    {
+        abort_unless($request->user()?->role_user->value === 'KetuaRT', 403);
+        $service->delete($penduduk);
+
+        return redirect()->route('ketua-rt.dashboard', ['bagian' => 'penduduk'])
+            ->with('status', 'Penduduk berhasil dihapus secara aman.');
     }
 
     public function exportPenduduk(

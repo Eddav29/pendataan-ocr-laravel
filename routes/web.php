@@ -6,6 +6,7 @@ use App\Http\Controllers\Auth\AturUlangKataSandiController;
 use App\Http\Controllers\Auth\GantiKataSandiController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LupaKataSandiController;
+use App\Http\Controllers\Auth\ProfilController;
 use App\Http\Controllers\KartuKeluargaController;
 use App\Http\Controllers\KetuaRt\DashboardController as KetuaRtDashboardController;
 use App\Http\Controllers\KetuaRt\LaporanController as KetuaRtLaporanController;
@@ -71,6 +72,11 @@ Route::middleware(['auth', 'akun.aktif', 'sandi.awal'])->group(function (): void
 
 // [PROPOSED] Rute akun untuk mengganti kata sandi, termasuk kata sandi awal.
 Route::middleware(['auth', 'akun.aktif'])->group(function (): void {
+    Route::get('/akun/profil', [ProfilController::class, 'edit'])
+        ->name('akun.profil');
+    Route::put('/akun/profil', [ProfilController::class, 'update'])
+        ->middleware('throttle:reauth')
+        ->name('akun.profil.perbarui');
     Route::get('/akun/kata-sandi', [GantiKataSandiController::class, 'edit'])
         ->name('akun.kata-sandi');
     Route::put('/akun/kata-sandi', [GantiKataSandiController::class, 'update'])
@@ -106,6 +112,30 @@ Route::get('/ketua-rt/dashboard', [KetuaRtDashboardController::class, 'index'])
     ->middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])
     ->name('ketua-rt.dashboard');
 Route::middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])->group(function (): void {
+    Route::get('/ketua-rt/penduduk/data', [KetuaRtDashboardController::class, 'pendudukData'])
+        ->name('ketua-rt.penduduk.data');
+    Route::get('/ketua-rt/kk/data', [KetuaRtDashboardController::class, 'kartuKeluargaData'])
+        ->name('ketua-rt.kk.data');
+    Route::get('/ketua-rt/pengajuan/data', [KetuaRtDashboardController::class, 'pengajuanPendataanData'])
+        ->name('ketua-rt.pengajuan.data');
+    Route::get('/ketua-rt/layanan/data', [KetuaRtDashboardController::class, 'layananAdministrasiData'])
+        ->name('ketua-rt.layanan.data');
+    Route::get('/ketua-rt/penduduk/tambah', [KetuaRtDashboardController::class, 'createPenduduk'])
+        ->name('ketua-rt.penduduk.create');
+    Route::post('/ketua-rt/penduduk', [KetuaRtDashboardController::class, 'storePenduduk'])
+        ->name('ketua-rt.penduduk.store');
+    Route::get('/ketua-rt/penduduk/{penduduk:id_penduduk}', [KetuaRtDashboardController::class, 'showPenduduk'])
+        ->whereNumber('penduduk')
+        ->name('ketua-rt.penduduk.show');
+    Route::get('/ketua-rt/penduduk/{penduduk:id_penduduk}/edit', [KetuaRtDashboardController::class, 'editPenduduk'])
+        ->whereNumber('penduduk')
+        ->name('ketua-rt.penduduk.edit');
+    Route::put('/ketua-rt/penduduk/{penduduk:id_penduduk}', [KetuaRtDashboardController::class, 'updatePenduduk'])
+        ->whereNumber('penduduk')
+        ->name('ketua-rt.penduduk.update');
+    Route::delete('/ketua-rt/penduduk/{penduduk:id_penduduk}', [KetuaRtDashboardController::class, 'destroyPenduduk'])
+        ->whereNumber('penduduk')
+        ->name('ketua-rt.penduduk.destroy');
     Route::get('/ketua-rt/penduduk/export.csv', [KetuaRtDashboardController::class, 'exportPenduduk'])
         ->name('ketua-rt.penduduk.export');
     Route::get('/ketua-rt/kk/{kartuKeluarga:id_kk}', [KartuKeluargaController::class, 'show'])
