@@ -7,6 +7,7 @@ namespace App\Services\Ocr;
 use App\Enums\JenisDokumen;
 use App\Enums\JenisKelamin;
 use App\Enums\StatusPerkawinan;
+use App\Support\AlamatKtpBuilder;
 use App\Support\NikNormalizer;
 use DateTimeImmutable;
 use DateTimeZone;
@@ -24,6 +25,16 @@ class OcrResultMapper
                 'jenis_kelamin' => 'jenis_kelamin',
                 'status_perkawinan' => 'status_perkawinan',
                 'nomor_dokumen' => 'nomor_dokumen',
+                'golongan_darah' => 'golongan_darah',
+                'golongan_sim' => 'golongan_sim',
+                'kewarganegaraan' => 'kewarganegaraan',
+                'alamat' => 'alamat_ktp_sumber',
+                'rt_rw' => 'rt_rw',
+                'kelurahan_desa' => 'kelurahan_desa',
+                'kecamatan' => 'kecamatan',
+                'kota_kabupaten' => 'kabupaten_kota',
+                'provinsi' => 'provinsi',
+                'pekerjaan' => 'pekerjaan',
             ],
             JenisDokumen::SIM => [
                 'nama_lengkap' => 'nama_lengkap',
@@ -31,11 +42,15 @@ class OcrResultMapper
                 'tanggal_lahir' => 'tanggal_lahir',
                 'jenis_kelamin' => 'jenis_kelamin',
                 'nomor_dokumen' => 'nomor_dokumen',
+                'golongan_darah' => 'golongan_darah',
+                'golongan_sim' => 'golongan_sim',
+                'pekerjaan' => 'pekerjaan',
             ],
             JenisDokumen::KTM => [
                 'nama_lengkap' => 'nama_lengkap',
                 'kampus' => 'kampus',
                 'nomor_dokumen' => 'nomor_dokumen',
+                'jurusan' => 'jurusan',
             ],
         };
 
@@ -53,6 +68,11 @@ class OcrResultMapper
 
             if ($kunciOcr === 'nomor_dokumen') {
                 $nomorDokumen = $terpetakan;
+                if ($hasil->jenis === JenisDokumen::SIM) {
+                    $nilai['nomor_sim'] = $terpetakan;
+                } elseif ($hasil->jenis === JenisDokumen::KTM) {
+                    $nilai['nim'] = $terpetakan;
+                }
             } else {
                 $nilai[$kunciForm] = $terpetakan;
             }
@@ -67,6 +87,31 @@ class OcrResultMapper
                 && $field['confidence'] < $ambang
             ) {
                 $periksaKembali[] = $kunciForm;
+            }
+        }
+
+        if ($hasil->jenis === JenisDokumen::KTP) {
+            $alamatKtp = AlamatKtpBuilder::susun([
+                'alamat_ktp_sumber' => $nilai['alamat_ktp_sumber'] ?? null,
+                'rt_rw' => $nilai['rt_rw'] ?? null,
+                'kelurahan_desa' => $nilai['kelurahan_desa'] ?? null,
+                'kecamatan' => $nilai['kecamatan'] ?? null,
+                'kabupaten_kota' => $nilai['kabupaten_kota'] ?? null,
+                'provinsi' => $nilai['provinsi'] ?? null,
+            ]);
+
+            unset(
+                $nilai['alamat_ktp_sumber'],
+                $nilai['rt_rw'],
+                $nilai['kelurahan_desa'],
+                $nilai['kecamatan'],
+                $nilai['kabupaten_kota'],
+                $nilai['provinsi'],
+            );
+
+            $nilai['alamat_ktp'] = $alamatKtp;
+            if ($alamatKtp === null) {
+                $kosong[] = 'alamat_ktp';
             }
         }
 

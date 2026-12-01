@@ -56,7 +56,36 @@
                     <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Lanjut</button>
                 </form>
             </section>
-        @elseif (! $pilihan)
+        @elseif (! $statusHunian)
+            <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+                <h2 class="text-xl font-bold text-slate-950">2. Pilih status hunian</h2>
+                <p class="mt-2 text-sm text-slate-600">{{ $alamatDipilih->nama_jalan }} No. {{ $alamatDipilih->nomor_rumah }}, RT {{ $alamatDipilih->rt }}/RW {{ $alamatDipilih->rw }}</p>
+                <form method="POST" action="{{ route('pendataan-otomatis.pilih-status-hunian') }}" class="mt-5 grid gap-3 sm:grid-cols-3">
+                    @csrf
+                    @foreach (['Tetap' => 'Penduduk tetap', 'Kos' => 'Penghuni kos', 'Kontrak' => 'Penghuni kontrakan'] as $nilai => $label)
+                        <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4">
+                            <input type="radio" name="status_hunian" value="{{ $nilai }}" required class="mt-1 size-4 accent-[#0B4677]">
+                            <span><strong>{{ $label }}</strong></span>
+                        </label>
+                    @endforeach
+                    <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white sm:col-span-3">Lanjut</button>
+                </form>
+            </section>
+        @elseif (in_array($statusHunian, ['Kos', 'Kontrak'], true) && ! $kategoriPenghuni)
+            <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
+                <h2 class="text-xl font-bold text-slate-950">3. Pilih kategori penghuni</h2>
+                <form method="POST" action="{{ route('pendataan-otomatis.pilih-kategori') }}" class="mt-5 grid gap-3 sm:grid-cols-2">
+                    @csrf
+                    @foreach (['Mahasiswa' => 'Mahasiswa', 'Pekerja' => 'Pekerja'] as $nilai => $label)
+                        <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4">
+                            <input type="radio" name="kategori_penghuni" value="{{ $nilai }}" required class="mt-1 size-4 accent-[#0B4677]">
+                            <span><strong>{{ $label }}</strong></span>
+                        </label>
+                    @endforeach
+                    <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white sm:col-span-2">Lanjut</button>
+                </form>
+            </section>
+        @elseif ($statusHunian === 'Tetap' && ! $pilihan)
             <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
                 <h2 class="text-xl font-bold text-slate-950">2. Pilih keluarga</h2>
                 <p class="mt-2 text-sm text-slate-600">{{ $alamatDipilih->nama_jalan }} No. {{ $alamatDipilih->nomor_rumah }}, RT {{ $alamatDipilih->rt }}/RW {{ $alamatDipilih->rw }}</p>
@@ -92,7 +121,7 @@
                     <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Lanjut</button>
                 </form>
             </section>
-        @elseif (! session('pendataan_otomatis.konfirmasi'))
+        @elseif ($statusHunian === 'Tetap' && ! session('pendataan_otomatis.konfirmasi'))
             <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
                 <h2 class="text-xl font-bold text-slate-950">Konfirmasi pilihan</h2>
                 @if ($pilihan === 'existing')
@@ -117,7 +146,13 @@
             <form id="form-pendataan-otomatis" method="POST" action="{{ route('pendataan-otomatis.kirim') }}" class="mt-6 space-y-6">
                 @csrf
                 <input type="hidden" name="id_wilayah" value="{{ $alamatDipilih->id_wilayah }}">
-                <input type="hidden" name="pilihan_kk" value="{{ $pilihan }}">
+                <input type="hidden" name="status_hunian" value="{{ $statusHunian }}">
+                @if ($kategoriPenghuni)
+                    <input type="hidden" name="kategori_penghuni" value="{{ $kategoriPenghuni }}">
+                @endif
+                @if ($statusHunian === 'Tetap')
+                    <input type="hidden" name="pilihan_kk" value="{{ $pilihan }}">
+                @endif
                 @if ($pilihan === 'existing')
                     <input type="hidden" name="id_kk" value="{{ $kkDipilih->id_kk }}">
                 @endif
@@ -128,7 +163,17 @@
                         <div>
                             <label for="jenis_dokumen" class="mb-2 block text-sm font-semibold">Jenis Dokumen</label>
                             <select id="jenis_dokumen" name="jenis_dokumen" required class="min-h-12 w-full rounded-xl border border-slate-300 px-4">
-                                <option value="">Pilih dokumen</option><option>KTP</option><option>SIM</option><option>KTM</option>
+                                <option value="">Pilih dokumen</option>
+                                <option value="KTP">KTP</option>
+                                @if ($kategoriPenghuni === 'Pekerja')
+                                    <option value="SIM">SIM</option>
+                                @endif
+                                @if ($kategoriPenghuni === 'Mahasiswa')
+                                    <option value="KTM">KTM Polinema</option>
+                                @endif
+                                @if ($statusHunian === 'Tetap')
+                                    <option value="SIM">SIM</option>
+                                @endif
                             </select>
                         </div>
                         <div>
@@ -148,21 +193,90 @@
                                 <input type="text" name="nomor_kk" inputmode="numeric" maxlength="16" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
                             </label>
                         @endif
-                        <label>NIK<input type="text" name="nik" inputmode="numeric" maxlength="16" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
+                        <label>NIK <span class="text-xs font-normal text-slate-500">(opsional, wajib untuk KTP)</span>
+                            <input type="text" name="nik" inputmode="numeric" maxlength="16" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
+                        </label>
+                        <label>Nomor dokumen
+                            <input type="text" name="nomor_dokumen" maxlength="50" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
+                        </label>
                         <label>Nama lengkap<input type="text" name="nama_lengkap" maxlength="150" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
                         <label>Tempat lahir<input type="text" name="tempat_lahir" maxlength="100" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
                         <label>Tanggal lahir<input type="date" name="tanggal_lahir" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
                         <label>Jenis kelamin<select name="jenis_kelamin" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"><option value="">Pilih</option><option>Laki-laki</option><option>Perempuan</option></select></label>
                         <label>Status perkawinan<select name="status_perkawinan" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"><option value="">Pilih</option><option>Belum Kawin</option><option>Kawin</option><option>Cerai Hidup</option><option>Cerai Mati</option></select></label>
-                        <label>Status hunian<select name="status_hunian" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"><option value="">Pilih</option><option value="Warga">Warga berdomisili</option><option value="Kontrak">Kontrak rumah</option><option value="Kos">Kos/kamar</option><option value="WargaTidakBerdomisili">Warga tidak berdomisili</option></select></label>
-                        <label>Peran dalam KK<select name="role_kk" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"><option value="">Pilih</option><option value="KepalaKeluarga">Kepala keluarga</option><option value="Anggota">Anggota</option></select></label>
-                        <label>Kampus<input type="text" name="kampus" maxlength="150" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
-                        <label>Golongan darah<select name="golongan_darah" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"><option value="">Tidak diketahui</option><option>A</option><option>B</option><option>AB</option><option>O</option><option>-</option></select></label>
-                        <label>Kewarganegaraan<select name="kewarganegaraan" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"><option value="">Pilih</option><option>WNI</option><option>WNA</option></select></label>
-                        <label>NIM<input type="text" name="nim" maxlength="20" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
-                        <label>Nomor SIM<input type="text" name="nomor_sim" maxlength="50" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
-                        <label>Jurusan<input type="text" name="jurusan" maxlength="150" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
-                        <label class="md:col-span-2">Alamat lengkap<textarea name="alamat_lengkap" maxlength="1000" rows="3" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3"></textarea></label>
+                        <label>Status hunian
+                            <input type="text" value="{{ $statusHunian }}" readonly class="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4">
+                        </label>
+                        @if ($statusHunian === 'Tetap')
+                            <label>Peran dalam KK<select name="role_kk" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"><option value="">Pilih</option><option value="KepalaKeluarga">Kepala keluarga</option><option value="Anggota">Anggota</option></select></label>
+                        @else
+                            <input type="hidden" name="role_kk" value="">
+                            @if ($kategoriPenghuni)
+                                <label>Kategori penghuni
+                                    <input type="text" value="{{ $kategoriPenghuni }}" readonly class="mt-1 min-h-12 w-full rounded-xl border border-slate-200 bg-slate-50 px-4">
+                                </label>
+                            @endif
+                        @endif
+                        <div id="field-kampus">
+                            <label>Organisasi/Perusahaan/Universitas
+                                <input type="text" name="kampus" maxlength="150" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
+                            </label>
+                        </div>
+                        @if ($kategoriPenghuni === 'Mahasiswa')
+                            <label>Program studi
+                                <input type="text" name="program_studi" maxlength="150" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
+                            </label>
+                        @endif
+                        @if ($kategoriPenghuni === 'Pekerja')
+                            <label>Pekerjaan
+                                <input type="text" name="pekerjaan" maxlength="150" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
+                            </label>
+                            <label>Organisasi / perusahaan
+                                <input type="text" name="organisasi_perusahaan" maxlength="150" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
+                            </label>
+                        @endif
+                        @if (in_array($statusHunian, ['Kos', 'Kontrak'], true))
+                            <label>Keterangan kamar
+                                <input type="text" name="keterangan_kamar" maxlength="100" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
+                            </label>
+                        @endif
+                        <div id="field-golongan-darah">
+                            <label>Golongan darah
+                                <select name="golongan_darah" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"><option value="">Tidak diketahui</option><option>A</option><option>B</option><option>AB</option><option>O</option><option>-</option></select>
+                            </label>
+                        </div>
+                        <div id="field-kewarganegaraan">
+                            <label>Kewarganegaraan
+                                <select name="kewarganegaraan" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"><option value="">Pilih</option><option>WNI</option><option>WNA</option></select>
+                            </label>
+                        </div>
+                        <div id="field-nim">
+                            <label>NIM
+                                <input type="text" name="nim" maxlength="20" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
+                            </label>
+                        </div>
+                        <div id="field-nomor-sim">
+                            <label>Nomor SIM
+                                <input type="text" name="nomor_sim" maxlength="50" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
+                            </label>
+                        </div>
+                        <div id="field-golongan-sim">
+                            <label>Kelas SIM
+                                <input type="text" name="golongan_sim" maxlength="10" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
+                            </label>
+                        </div>
+                        <div id="field-jurusan">
+                            <label>Jurusan
+                                <input type="text" name="jurusan" maxlength="150" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
+                            </label>
+                        </div>
+                        <label id="field-alamat-domisili" class="md:col-span-2">Alamat domisili
+                            <textarea name="alamat_lengkap" maxlength="1000" rows="3" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3"></textarea>
+                            <span class="mt-1 block text-xs font-normal text-slate-500">Alamat tempat tinggal saat ini; berbeda dari alamat yang tercantum pada KTP.</span>
+                        </label>
+                        <label id="field-alamat-ktp" class="md:col-span-2">Alamat pada KTP
+                            <textarea id="alamat_ktp" name="alamat_ktp" maxlength="2000" rows="3" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3" placeholder="Alamat hasil OCR dapat dikoreksi"></textarea>
+                        </label>
                     </div>
                 </section>
 

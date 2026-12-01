@@ -22,6 +22,8 @@ class OcrResultMapperTest extends TestCase
             'tanggal_lahir' => ['value' => '1999-01-31', 'confidence' => 0.90],
             'jenis_kelamin' => ['value' => ' p ', 'confidence' => 0.90],
             'status_perkawinan' => ['value' => 'BELUM KAWIN', 'confidence' => 0.90],
+            'golongan_darah' => ['value' => 'A', 'confidence' => 0.90],
+            'kewarganegaraan' => ['value' => 'WNI', 'confidence' => 0.90],
             'kampus' => ['value' => ' KAMPUS UJI ', 'confidence' => 0.90],
             'nomor_dokumen' => ['value' => ' NOMOR-123 ', 'confidence' => 0.90],
             'nomor_kk' => ['value' => '9999999999999999', 'confidence' => 1.0],
@@ -35,10 +37,16 @@ class OcrResultMapperTest extends TestCase
         self::assertSame('NAMA CONTOH', $ktp->nilai['nama_lengkap']);
         self::assertSame('Perempuan', $ktp->nilai['jenis_kelamin']);
         self::assertSame('Belum Kawin', $ktp->nilai['status_perkawinan']);
+        self::assertSame('A', $ktp->nilai['golongan_darah'] ?? null);
         self::assertSame('NOMOR-123', $ktp->nomorDokumen);
         self::assertContains('nama_lengkap', $ktp->periksaKembali);
         self::assertNotContains('nik', $ktp->periksaKembali);
         self::assertArrayNotHasKey('alamat', $ktp->nilai);
+        self::assertSame(
+            'JALAN RAHASIA, RT 001/RW 002',
+            $ktp->nilai['alamat_ktp'],
+        );
+        self::assertSame('WNI', $ktp->nilai['kewarganegaraan']);
         self::assertArrayNotHasKey('nomor_kk', $ktp->nilai);
 
         $sim = $mapper->petakan($this->hasil(JenisDokumen::SIM, $fields));
@@ -76,6 +84,28 @@ class OcrResultMapperTest extends TestCase
         self::assertContains('tempat_lahir', $hasil->kosong);
         self::assertContains('nik', $hasil->kosong);
         self::assertContains('nomor_dokumen', $hasil->kosong);
+    }
+
+    #[Test]
+    public function it_maps_document_specific_numbers_and_student_fields(): void
+    {
+        $mapper = app(OcrResultMapper::class);
+
+        $sim = $mapper->petakan($this->hasil(JenisDokumen::SIM, [
+            'nomor_dokumen' => ['value' => '123456789', 'confidence' => 0.9],
+            'nama_lengkap' => ['value' => 'Pekerja Contoh', 'confidence' => 0.9],
+        ]));
+        self::assertSame('123456789', $sim->nilai['nomor_sim']);
+
+        $ktm = $mapper->petakan($this->hasil(JenisDokumen::KTM, [
+            'nomor_dokumen' => ['value' => '2341760091', 'confidence' => 0.9],
+            'nama_lengkap' => ['value' => 'Mahasiswa Polinema', 'confidence' => 0.9],
+            'kampus' => ['value' => 'Politeknik Negeri Malang', 'confidence' => 0.9],
+            'jurusan' => ['value' => 'Teknik Informatika', 'confidence' => 0.9],
+        ]));
+        self::assertSame('2341760091', $ktm->nilai['nim']);
+        self::assertSame('Teknik Informatika', $ktm->nilai['jurusan']);
+        self::assertSame('Politeknik Negeri Malang', $ktm->nilai['kampus']);
     }
 
     #[Test]

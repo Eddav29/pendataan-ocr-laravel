@@ -4,20 +4,28 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Publik;
 
+use App\Enums\JenisDokumen;
 use App\Enums\JenisPengajuan;
 use App\Enums\RoleUser;
 use App\Enums\StatusAkun;
 use App\Enums\StatusPengajuan;
 use App\Http\Controllers\Controller;
 use App\Models\DataUsulan;
+use App\Models\DokumenIdentitas;
 use App\Models\KartuKeluarga;
+use App\Models\Penduduk;
 use App\Models\PengajuanPendataan;
 use App\Models\User;
 use App\Models\Wilayah;
 use App\Services\Nik\NikGuard;
+use App\Services\Notifikasi\NotifikasiService;
+use App\Services\Ocr\OcrService;
+use App\Support\AlamatKtpBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -37,6 +45,8 @@ class PendataanOtomatisController extends Controller
                 ? KartuKeluarga::query()->where('id_wilayah', $alamatDipilih->id_wilayah)->with('anggota')->orderBy('nomor_kk')->get()
                 : collect(),
             'pilihan' => session('pendataan_otomatis.pilihan_kk'),
+            'statusHunian' => session('pendataan_otomatis.status_hunian'),
+            'kategoriPenghuni' => session('pendataan_otomatis.kategori_penghuni'),
             'kkDipilih' => session('pendataan_otomatis.id_kk')
                 ? KartuKeluarga::query()->find(session('pendataan_otomatis.id_kk'))
                 : null,
@@ -50,6 +60,33 @@ class PendataanOtomatisController extends Controller
         ]);
 
         $request->session()->put('pendataan_otomatis', ['id_wilayah' => (int) $validated['id_wilayah']]);
+
+        return redirect()->route('pendataan-otomatis.create');
+    }
+
+    public function pilihStatusHunian(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'status_hunian' => ['required', Rule::in(['Tetap', 'Kos', 'Kontrak'])],
+        ]);
+
+        $wizard = (array) session('pendataan_otomatis', []);
+        $wizard['status_hunian'] = $validated['status_hunian'];
+        unset($wizard['kategori_penghuni'], $wizard['pilihan_kk'], $wizard['id_kk'], $wizard['konfirmasi']);
+        $request->session()->put('pendataan_otomatis', $wizard);
+
+        return redirect()->route('pendataan-otomatis.create');
+    }
+
+    public function pilihKategori(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'kategori_penghuni' => ['required', Rule::in(['Mahasiswa', 'Pekerja'])],
+        ]);
+
+        $wizard = (array) session('pendataan_otomatis', []);
+        $wizard['kategori_penghuni'] = $validated['kategori_penghuni'];
+        $request->session()->put('pendataan_otomatis', $wizard);
 
         return redirect()->route('pendataan-otomatis.create');
     }
@@ -102,52 +139,169 @@ class PendataanOtomatisController extends Controller
         return redirect()->route('pendataan-otomatis.create');
     }
 
-    public function kirim(Request $request, NikGuard $nikGuard): RedirectResponse
-    {
+    public function kirim(
+        Request $request,
+        NikGuard $nikGuard,
+        NotifikasiService $notifikasiService,
+        OcrService $ocrService,
+    ): RedirectResponse {
         $wizard = (array) session('pendataan_otomatis', []);
         $validated = $request->validate([
             'id_wilayah' => ['required', 'integer', Rule::exists('wilayah', 'id_wilayah')],
-            'pilihan_kk' => ['required', Rule::in(['existing', 'baru'])],
+            'status_hunian' => ['required', Rule::in(['Tetap', 'Kos', 'Kontrak'])],
+            'kategori_penghuni' => ['nullable', Rule::requiredIf(fn (): bool => in_array($request->input('status_hunian'), ['Kos', 'Kontrak'], true)), Rule::in(['Mahasiswa', 'Pekerja'])],
+            'pilihan_kk' => ['nullable', 'required_if:status_hunian,Tetap', Rule::in(['existing', 'baru'])],
             'id_kk' => ['nullable', 'integer'],
             'nomor_kk' => ['nullable', 'required_if:pilihan_kk,baru', 'digits:16'],
-            'nik' => ['required', 'digits:16'],
+            'jenis_dokumen' => ['required', Rule::enum(JenisDokumen::class)],
+            'foto' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            'nomor_dokumen' => ['nullable', 'string', 'max:50'],
+            'nik' => ['nullable', 'required_if:jenis_dokumen,KTP', 'digits:16'],
             'nama_lengkap' => ['required', 'string', 'max:150'],
             'tempat_lahir' => ['required', 'string', 'max:100'],
             'tanggal_lahir' => ['required', 'date', 'before_or_equal:today', 'after_or_equal:1900-01-01'],
             'jenis_kelamin' => ['required', Rule::in(['Laki-laki', 'Perempuan'])],
             'status_perkawinan' => ['required', Rule::in(['Belum Kawin', 'Kawin', 'Cerai Hidup', 'Cerai Mati'])],
-            'status_hunian' => ['required', Rule::in(['Warga', 'Kontrak', 'Kos', 'WargaTidakBerdomisili'])],
-            'role_kk' => ['required', Rule::in(['KepalaKeluarga', 'Anggota'])],
+            'role_kk' => ['nullable', 'required_if:status_hunian,Tetap', Rule::in(['KepalaKeluarga', 'Anggota'])],
             'email' => ['required', 'email', 'max:191', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'kampus' => ['nullable', 'string', 'max:150'],
+            'program_studi' => ['nullable', 'string', 'max:150'],
+            'pekerjaan' => ['nullable', 'string', 'max:150'],
+            'organisasi_perusahaan' => ['nullable', 'string', 'max:150'],
+            'keterangan_kamar' => ['nullable', 'string', 'max:100'],
             'golongan_darah' => ['nullable', Rule::in(['A', 'B', 'AB', 'O', '-'])],
             'kewarganegaraan' => ['nullable', Rule::in(['WNI', 'WNA'])],
             'nim' => ['nullable', 'string', 'max:20'],
             'nomor_sim' => ['nullable', 'string', 'max:50'],
+            'golongan_sim' => ['nullable', 'string', 'max:10'],
             'jurusan' => ['nullable', 'string', 'max:150'],
             'alamat_lengkap' => ['nullable', 'string', 'max:1000'],
+            'alamat_ktp_sumber' => ['nullable', 'string', 'max:1000'],
+            'alamat_ktp' => ['nullable', 'string', 'max:2000'],
+            'rt' => ['nullable', 'string', 'max:10'],
+            'rw' => ['nullable', 'string', 'max:10'],
+            'rt_rw' => ['nullable', 'string', 'max:20'],
+            'kelurahan_desa' => ['nullable', 'string', 'max:150'],
+            'kecamatan' => ['nullable', 'string', 'max:150'],
+            'kabupaten_kota' => ['nullable', 'string', 'max:150'],
+            'provinsi' => ['nullable', 'string', 'max:150'],
         ]);
 
         if ((int) $validated['id_wilayah'] !== (int) ($wizard['id_wilayah'] ?? 0)
-            || $validated['pilihan_kk'] !== ($wizard['pilihan_kk'] ?? null)
+            || $validated['status_hunian'] !== ($wizard['status_hunian'] ?? null)
         ) {
-            return back()->withErrors(['pilihan_kk' => 'Pilihan alamat atau KK tidak konsisten. Pilih ulang pada wizard.']);
+            return back()->withErrors(['pilihan_kk' => 'Pilihan alamat atau status hunian tidak konsisten. Pilih ulang pada wizard.']);
         }
 
-        if ($validated['pilihan_kk'] === 'existing'
+        $jenisDokumen = JenisDokumen::from((string) $validated['jenis_dokumen']);
+        if (
+            ($jenisDokumen === JenisDokumen::KTM && $validated['kategori_penghuni'] !== 'Mahasiswa')
+            || ($jenisDokumen === JenisDokumen::SIM && $validated['kategori_penghuni'] !== null && $validated['kategori_penghuni'] !== 'Pekerja')
+        ) {
+            return back()->withErrors(['jenis_dokumen' => 'Jenis dokumen tidak sesuai kategori penghuni.']);
+        }
+
+        $fieldKondisional = match ($jenisDokumen) {
+            JenisDokumen::KTP => [
+                'nim' => null,
+                'jurusan' => null,
+                'nomor_sim' => null,
+                'golongan_sim' => null,
+                'kampus' => null,
+            ],
+            JenisDokumen::SIM => [
+                'nik' => null,
+                'nim' => null,
+                'jurusan' => null,
+                'kampus' => null,
+                'kewarganegaraan' => null,
+                'alamat_ktp' => null,
+            ],
+            JenisDokumen::KTM => [
+                'nik' => null,
+                'golongan_darah' => null,
+                'kewarganegaraan' => null,
+                'nomor_sim' => null,
+                'golongan_sim' => null,
+                'alamat_ktp' => null,
+            ],
+        };
+        $validated = array_replace($validated, $fieldKondisional);
+
+        if ($validated['status_hunian'] === 'Tetap') {
+            if (($validated['pilihan_kk'] ?? null) !== ($wizard['pilihan_kk'] ?? null)) {
+                return back()->withErrors(['pilihan_kk' => 'Pilihan KK tidak konsisten. Pilih ulang pada wizard.']);
+            }
+        } else {
+            $validated['pilihan_kk'] = null;
+            $validated['id_kk'] = null;
+            $validated['nomor_kk'] = null;
+            $validated['role_kk'] = null;
+        }
+
+        if (($validated['pilihan_kk'] ?? null) === 'existing'
             && (int) ($validated['id_kk'] ?? 0) !== (int) ($wizard['id_kk'] ?? 0)
         ) {
             return back()->withErrors(['id_kk' => 'KK yang dikirim tidak sesuai dengan pilihan wizard.']);
         }
 
-        $jenis = $validated['pilihan_kk'] === 'existing'
+        $jenis = ($validated['pilihan_kk'] ?? null) === 'existing'
             ? JenisPengajuan::TambahAnggota
-            : JenisPengajuan::TambahKK;
+            : (($validated['status_hunian'] === 'Tetap') ? JenisPengajuan::TambahKK : JenisPengajuan::PendataanAwal);
 
-        $hasil = $nikGuard->dengan((string) $validated['nik'], function (string $nik) use ($validated, $jenis): array {
-            return DB::transaction(function () use ($validated, $jenis, $nik): array {
-                app(NikGuard::class)->pastikanBelumAda($nik);
+        $nomorDokumen = $jenisDokumen === JenisDokumen::KTP
+            ? ($validated['nik'] ?? null)
+            : (($validated['nomor_dokumen'] ?? null)
+                ?: ($jenisDokumen === JenisDokumen::SIM ? ($validated['nomor_sim'] ?? null) : ($validated['nim'] ?? null)));
+
+        $alamatKtp = trim((string) ($validated['alamat_ktp'] ?? ''));
+        if ($alamatKtp === '') {
+            $alamatKtpHasil = AlamatKtpBuilder::susun([
+                'alamat_ktp_sumber' => $validated['alamat_ktp_sumber'] ?? null,
+                'rt' => $validated['rt'] ?? null,
+                'rw' => $validated['rw'] ?? null,
+                'rt_rw' => $validated['rt_rw'] ?? null,
+                'kelurahan_desa' => $validated['kelurahan_desa'] ?? null,
+                'kecamatan' => $validated['kecamatan'] ?? null,
+                'kabupaten_kota' => $validated['kabupaten_kota'] ?? null,
+                'provinsi' => $validated['provinsi'] ?? null,
+            ]);
+            $alamatKtp = $alamatKtpHasil ?? '';
+        }
+
+        if (is_string($nomorDokumen) && trim($nomorDokumen) !== '') {
+            $duplikatDokumen = DokumenIdentitas::query()
+                ->where('jenis_dokumen', $jenisDokumen->value)
+                ->where('nomor_dokumen', trim($nomorDokumen))
+                ->exists();
+            if ($duplikatDokumen) {
+                return back()->withErrors(['nomor_dokumen' => 'Nomor dokumen sudah digunakan dalam pengajuan atau pendataan.']);
+            }
+
+            $duplikatPenduduk = match ($jenisDokumen) {
+                JenisDokumen::SIM => Penduduk::query()->where('nomor_sim', trim($nomorDokumen))->exists(),
+                JenisDokumen::KTM => Penduduk::query()->where('nim', trim($nomorDokumen))->exists(),
+                JenisDokumen::KTP => false,
+            };
+            if ($duplikatPenduduk) {
+                return back()->withErrors(['nomor_dokumen' => 'Nomor dokumen sudah terdaftar sebagai penduduk.']);
+            }
+        }
+
+        $buatPengajuan = function (?string $nik) use (
+            $validated,
+            $jenis,
+            $jenisDokumen,
+            $nomorDokumen,
+            $ocrService,
+            $request,
+            $alamatKtp,
+        ): array {
+            return DB::transaction(function () use ($validated, $jenis, $jenisDokumen, $nomorDokumen, $nik, $ocrService, $request, $alamatKtp): array {
+                if (is_string($nik) && $nik !== '') {
+                    app(NikGuard::class)->pastikanBelumAda($nik);
+                }
                 $wilayah = Wilayah::query()->findOrFail((int) $validated['id_wilayah']);
                 $kkTarget = $jenis === JenisPengajuan::TambahAnggota
                     ? KartuKeluarga::query()->whereKey((int) $validated['id_kk'])->where('id_wilayah', $wilayah->id_wilayah)->firstOrFail()
@@ -168,7 +322,7 @@ class PendataanOtomatisController extends Controller
                     'tanggal_pengajuan' => now(),
                     'id_user' => $user->id_user,
                     'id_kk_target' => $kkTarget?->id_kk,
-                    'nik_aktif' => $nik,
+                    'nik_aktif' => $nik ?: null,
                 ]);
                 $kode = 'PD-'.$pengajuan->tanggal_pengajuan->format('Y').'-'.str_pad((string) $pengajuan->id_pengajuan, 5, '0', STR_PAD_LEFT);
                 $accessToken = rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
@@ -180,7 +334,7 @@ class PendataanOtomatisController extends Controller
 
                 DataUsulan::create([
                     'id_pengajuan' => $pengajuan->id_pengajuan,
-                    'nik' => $nik,
+                    'nik' => $nik ?: null,
                     'nama_lengkap_usulan' => $validated['nama_lengkap'],
                     'tempat_lahir_usulan' => $validated['tempat_lahir'],
                     'tanggal_lahir_usulan' => $validated['tanggal_lahir'],
@@ -188,6 +342,11 @@ class PendataanOtomatisController extends Controller
                     'status_perkawinan_usulan' => $validated['status_perkawinan'],
                     'status_hunian' => $validated['status_hunian'],
                     'kampus_usulan' => $validated['kampus'] ?? null,
+                    'kategori_penghuni' => $validated['kategori_penghuni'] ?? null,
+                    'program_studi' => $validated['program_studi'] ?? null,
+                    'pekerjaan' => $validated['pekerjaan'] ?? null,
+                    'organisasi_perusahaan' => $validated['organisasi_perusahaan'] ?? null,
+                    'keterangan_kamar_usulan' => $validated['keterangan_kamar'] ?? null,
                     'kk_tujuan' => $kkTarget?->id_kk,
                     'wilayah_usulan' => $wilayah->id_wilayah,
                     'role_kk_usulan' => $validated['role_kk'],
@@ -196,16 +355,78 @@ class PendataanOtomatisController extends Controller
                     'kewarganegaraan' => $validated['kewarganegaraan'] ?? null,
                     'nim' => $validated['nim'] ?? null,
                     'nomor_sim' => $validated['nomor_sim'] ?? null,
+                    'golongan_sim' => $validated['golongan_sim'] ?? null,
                     'jurusan' => $validated['jurusan'] ?? null,
                     'alamat_lengkap' => $validated['alamat_lengkap'] ?? null,
+                    'alamat_kartu' => $alamatKtp !== '' ? $alamatKtp : null,
                 ]);
+
+                if (is_string($nomorDokumen) && trim($nomorDokumen) !== '') {
+                    $lokasiFinal = null;
+                    $keadaanOcr = $ocrService->keadaanSaatIni();
+                    $tokenOcr = is_array($keadaanOcr) ? ($keadaanOcr['token'] ?? null) : null;
+                    if (is_string($tokenOcr)) {
+                        $lokasiSementara = 'tmp/'.$tokenOcr.'.jpg';
+                        if (Storage::disk('identitas')->exists($lokasiSementara)) {
+                            $lokasiFinal = 'dokumen/'.$pengajuan->id_pengajuan.'/'.Str::lower(Str::random(32)).'.jpg';
+                            Storage::disk('identitas')->copy($lokasiSementara, $lokasiFinal);
+                        }
+                    }
+
+                    if ($lokasiFinal === null) {
+                        $foto = $request->file('foto');
+                        if ($foto instanceof UploadedFile) {
+                            $lokasiFinal = 'dokumen/'.$pengajuan->id_pengajuan.'/'.Str::lower(Str::random(32)).'.'.$foto->getClientOriginalExtension();
+                            Storage::disk('identitas')->putFileAs(
+                                dirname($lokasiFinal),
+                                $foto,
+                                basename($lokasiFinal),
+                            );
+                        }
+                    }
+
+                    if (is_string($lokasiFinal)) {
+                        DokumenIdentitas::create([
+                            'id_pengajuan' => $pengajuan->id_pengajuan,
+                            'jenis_dokumen' => $jenisDokumen,
+                            'nomor_dokumen' => trim($nomorDokumen),
+                            'lokasi_berkas' => $lokasiFinal,
+                            'waktu_unggah' => now(),
+                        ]);
+                    }
+
+                    if (is_string($tokenOcr)) {
+                        $ocrService->lupakan();
+                    }
+                }
 
                 return ['pengajuan' => $pengajuan, 'access_token' => $accessToken];
             });
-        });
+        };
+
+        $nik = isset($validated['nik']) && is_string($validated['nik']) && $validated['nik'] !== ''
+            ? $validated['nik']
+            : null;
+        $hasil = $nik
+            ? $nikGuard->dengan($nik, fn (string $nikTernormalisasi): array => $buatPengajuan($nikTernormalisasi))
+            : $buatPengajuan(null);
 
         $request->session()->forget('pendataan_otomatis');
         $request->session()->flash('token_pelacakan', $hasil['access_token']);
+        $pengajuan = $hasil['pengajuan'];
+        $notifikasiService->kirim(
+            $pengajuan->pembuat,
+            'Pengajuan pendataan dikirim',
+            'Pengajuan Anda telah diterima dan menunggu validasi Ketua RT.',
+            route('pendataan.status', $pengajuan),
+            'pendataan_dikirim_'.$pengajuan->id_pengajuan,
+        );
+        $notifikasiService->kirimKeKetuaRt(
+            'Pengajuan pendataan baru',
+            'Ada pengajuan pendataan yang perlu ditinjau.',
+            route('pendataan.status', $pengajuan),
+            'pendataan_baru_'.$pengajuan->id_pengajuan,
+        );
 
         return redirect()
             ->route('pendataan-otomatis.create')
