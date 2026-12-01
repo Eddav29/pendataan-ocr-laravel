@@ -5,16 +5,20 @@ declare(strict_types=1);
 namespace App\Http\Controllers\KetuaRt;
 
 use App\Http\Controllers\Controller;
+use App\Http\Requests\KetuaRt\PendudukTableRequest;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
 use App\Models\PengajuanPendataan;
 use App\Models\User;
-use Illuminate\Http\Request;
+use App\Services\DataTable\ExportService;
+use App\Services\DataTable\Penduduk\PendudukQuery;
+use App\Support\Masker;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DashboardController extends Controller
 {
-    public function index(Request $request): View
+    public function index(PendudukTableRequest $request, PendudukQuery $pendudukQuery): View
     {
         $user = $request->user();
 
@@ -68,24 +72,7 @@ class DashboardController extends Controller
             : null;
 
         $daftarPenduduk = $bagian === 'penduduk'
-            ? Penduduk::query()
-                ->select([
-                    'id_penduduk',
-                    'nik',
-                    'nama_lengkap',
-                    'jenis_kelamin',
-                    'status_hunian',
-                    'role_kk',
-                    'id_kk',
-                    'id_wilayah',
-                ])
-                ->with([
-                    'wilayah:id_wilayah,nama_jalan,nomor_rumah,blok',
-                    'kartuKeluarga:id_kk,nomor_kk',
-                ])
-                ->orderBy('nama_lengkap')
-                ->paginate(25)
-                ->withQueryString()
+            ? $pendudukQuery->paginate($request->filters())
             : null;
 
         $daftarKk = $bagian === 'kk'
@@ -103,10 +90,46 @@ class DashboardController extends Controller
             'statistik' => $statistik,
             'pengajuan' => $pengajuan,
             'daftarPenduduk' => $daftarPenduduk,
+            'pendudukFilter' => $request->filters(),
+            'pendudukOptions' => PendudukQuery::options(),
             'daftarKk' => $daftarKk,
             'kataCari' => $kataCari,
             'statusFilter' => $statusFilter,
             'notifikasiTerbaru' => $user->notifications()->latest()->limit(5)->get(),
         ]);
+    }
+
+    public function exportPenduduk(
+        PendudukTableRequest $request,
+        PendudukQuery $pendudukQuery,
+        ExportService $exportService,
+    ): StreamedResponse {
+        $filters = $request->filters();
+        $query = $pendudukQuery->build($filters);
+        $ids = array_map('intval', $filters['ids'] ?? []);
+
+        if ($ids !== []) {
+            $query->whereKey($ids);
+        }
+
+        return $exportService->csv(
+            $query,
+            ['No', 'Nama Lengkap', 'NIK', 'Nomor KK', 'Jenis Kelamin', 'Status Hunian', 'Status dalam KK', 'Tanggal Pendataan'],
+            static function (Penduduk $penduduk): array {
+                $nomorKk = $penduduk->kartuKeluarga?->nomor_kk;
+
+                return [
+                    $penduduk->id_penduduk,
+                    $penduduk->nama_lengkap,
+                    Masker::nik($penduduk->nik) ?? '—',
+                    $nomorKk === null ? '—' : substr($nomorKk, 0, 4).str_repeat('*', max(0, strlen($nomorKk) - 4)),
+                    $penduduk->jenis_kelamin?->value ?? '—',
+                    $penduduk->status_hunian?->value ?? '—',
+                    $penduduk->role_kk?->value ?? '—',
+                    $penduduk->created_at?->format('Y-m-d') ?? '—',
+                ];
+            },
+            'data-penduduk-'.now()->format('Y-m-d').'.csv',
+        );
     }
 }

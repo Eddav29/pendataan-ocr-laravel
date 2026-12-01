@@ -80,7 +80,7 @@ test('pemohon dapat mengirim revisi hanya ketika status revisi dan token benar',
         'tanggal_lahir_usulan' => '1999-01-31',
         'jenis_kelamin_usulan' => 'Perempuan',
         'status_perkawinan_usulan' => 'Belum Kawin',
-        'status_hunian' => 'Warga',
+        'status_hunian' => 'Tetap',
         'alamat_lengkap' => 'Alamat lama',
     ]);
 
@@ -92,7 +92,7 @@ test('pemohon dapat mengirim revisi hanya ketika status revisi dan token benar',
         'tanggal_lahir' => '1999-01-31',
         'jenis_kelamin' => 'Perempuan',
         'status_perkawinan' => 'Belum Kawin',
-        'status_hunian' => 'Warga',
+        'status_hunian' => 'Tetap',
         'alamat_lengkap' => 'Alamat baru',
     ])
         ->assertRedirect(route('lacak.index'))

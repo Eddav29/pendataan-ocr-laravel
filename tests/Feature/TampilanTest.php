@@ -8,6 +8,7 @@ use App\Enums\RoleUser;
 use App\Enums\StatusAkun;
 use App\Models\Penduduk;
 use App\Models\User;
+use App\Models\Wilayah;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Symfony\Component\HttpKernel\Exception\TooManyRequestsHttpException;
 use Tests\TestCase;
@@ -100,6 +101,35 @@ class TampilanTest extends TestCase
         $this->assertSame('lax', config('session.same_site'));
     }
 
+    public function test_success_flash_accepts_array_payload(): void
+    {
+        $this->withSession([
+            'pengajuan_berhasil' => ['kode_pengajuan' => 'PD-2026-00001'],
+            'token_pelacakan' => 'token-sintetis',
+        ])
+            ->get(route('pendataan-otomatis.create'))
+            ->assertOk()
+            ->assertSee('PD-2026-00001')
+            ->assertSee('token-sintetis');
+    }
+
+    public function test_automatic_registration_form_submits_uploaded_documents_as_multipart(): void
+    {
+        $wilayah = Wilayah::factory()->create();
+
+        $this->withSession([
+            'pendataan_otomatis' => [
+                'id_wilayah' => $wilayah->id_wilayah,
+                'status_hunian' => 'Kos',
+                'kategori_penghuni' => 'Mahasiswa',
+            ],
+        ])
+            ->get(route('pendataan-otomatis.create'))
+            ->assertOk()
+            ->assertSee('enctype="multipart/form-data"', false)
+            ->assertSee('name="foto"', false);
+    }
+
     public function test_public_page_remains_available_to_authenticated_users(): void
     {
         $user = User::factory()->ketuaRt()->create(['status_aktif' => StatusAkun::Aktif]);
@@ -107,13 +137,14 @@ class TampilanTest extends TestCase
         $this->actingAs($user)->get(route('beranda'))->assertOk();
     }
 
-    public function test_public_landing_page_has_mobile_drawer_and_no_dashboard_bottom_navigation(): void
+    public function test_public_landing_page_has_mobile_bottom_navigation(): void
     {
         $this->get(route('beranda'))
             ->assertOk()
-            ->assertSee('data-nav-toggle', false)
-            ->assertSee('id="nav-publik-drawer"', false)
-            ->assertDontSee('aria-label="Navigasi bawah"', false);
+            ->assertSee('aria-label="Navigasi bawah"', false)
+            ->assertSee(route('pendataan-otomatis.create'), false)
+            ->assertSee(route('lacak.index'), false)
+            ->assertDontSee('id="nav-publik-drawer"', false);
     }
 
     public function test_warga_dashboard_displays_masked_nik_and_isolates_other_residents_data(): void

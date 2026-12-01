@@ -41,45 +41,11 @@
                 </a>
             </nav>
 
-            {{-- Mobile Hamburger Button --}}
-            <button
-                type="button"
-                data-nav-toggle
-                aria-expanded="false"
-                aria-controls="nav-publik-drawer"
-                aria-label="Buka menu navigasi"
-                class="inline-flex size-11 items-center justify-center rounded-xl border border-[#E2E8F0] text-[#1E293B] transition-colors hover:bg-[#EAF2F8] hover:text-[#0B4677] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677] md:hidden"
-            >
-                <x-ui.ikon nama="menu" kelas="size-5" />
-            </button>
-        </div>
-
-        {{-- Mobile Navigation Drawer --}}
-        <div id="nav-publik-drawer" data-nav-drawer hidden class="border-t border-[#E2E8F0] bg-white px-4 py-4 md:hidden">
-            <nav aria-label="Navigasi seluler" class="grid gap-1.5">
-                @foreach ($navLinks as $item)
-                    <a
-                        href="{{ $item['href'] }}"
-                        data-nav-close
-                        class="flex min-h-11 items-center rounded-xl px-3.5 text-sm font-semibold text-[#1E293B] transition-colors hover:bg-[#EAF2F8] hover:text-[#0B4677] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]"
-                    >
-                        {{ $item['label'] }}
-                    </a>
-                @endforeach
-                <div class="mt-2 grid gap-2 border-t border-[#E2E8F0] pt-3">
-                    <a
-                        href="{{ route('login') }}"
-                        data-nav-close
-                        class="flex min-h-11 items-center justify-center rounded-xl bg-[#0B4677] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#12385A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]"
-                    >
-                        {{ __('pendataan.ui.masuk', [], 'id') }}
-                    </a>
-                </div>
-            </nav>
+            <span class="hidden md:block" aria-hidden="true"></span>
         </div>
     </header>
 
-    <main id="konten-utama" class="min-w-0">
+    <main id="konten-utama" class="safe-area-main-bottom min-w-0 md:pb-0">
         @if (session('status'))
             <div class="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8" aria-live="polite">
                 <x-ui.alert tipe="sukses">{{ session('status') }}</x-ui.alert>
@@ -111,5 +77,34 @@
             </div>
         </div>
     </footer>
+
+    <nav aria-label="Navigasi bawah" class="safe-area-bottom fixed inset-x-0 bottom-0 z-40 border-t border-[#E2E8F0] bg-white/95 backdrop-blur md:hidden">
+        <ul class="mx-auto grid max-w-xl grid-cols-4 items-stretch gap-1 px-1 pt-1">
+            <li>
+                <a href="{{ route('beranda') }}#alur-pendataan" class="flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-[11px] font-semibold text-[#64748B] transition-colors hover:text-[#0B4677] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]">
+                    <x-ui.ikon nama="home" kelas="size-5" />
+                    <span>Alur</span>
+                </a>
+            </li>
+            <li>
+                <a href="{{ route('lacak.index') }}" class="flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-[11px] font-semibold text-[#64748B] transition-colors hover:text-[#0B4677] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]">
+                    <x-ui.ikon nama="search" kelas="size-5" />
+                    <span>Lacak</span>
+                </a>
+            </li>
+            <li>
+                <a href="{{ route('pendataan-otomatis.create') }}" class="flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-[11px] font-semibold text-[#64748B] transition-colors hover:text-[#0B4677] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]">
+                    <x-ui.ikon nama="file-text" kelas="size-5" />
+                    <span>Pendataan</span>
+                </a>
+            </li>
+            <li>
+                <a href="{{ route('login') }}" class="flex min-h-12 flex-col items-center justify-center gap-1 rounded-lg px-1 py-1.5 text-[11px] font-semibold text-[#64748B] transition-colors hover:text-[#0B4677] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]">
+                    <x-ui.ikon nama="user" kelas="size-5" />
+                    <span>Masuk</span>
+                </a>
+            </li>
+        </ul>
+    </nav>
 </body>
 </html>

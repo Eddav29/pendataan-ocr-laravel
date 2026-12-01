@@ -4,12 +4,16 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Publik;
 
+use App\Enums\KategoriLog;
 use App\Enums\StatusPengajuan;
 use App\Http\Controllers\Controller;
 use App\Models\PengajuanPendataan;
 use App\Models\RevisiPengajuan;
+use App\Services\Audit\AuditLogger;
+use App\Services\Notifikasi\NotifikasiService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
 
 class PelacakanPengajuanController extends Controller
@@ -78,7 +82,7 @@ class PelacakanPengajuanController extends Controller
         ]);
     }
 
-    public function revisi(Request $request): RedirectResponse
+    public function revisi(Request $request, AuditLogger $auditLogger, NotifikasiService $notifikasiService): RedirectResponse
     {
         $request->validate([
             'kode_pengajuan' => ['required', 'string', 'max:30'],
@@ -88,7 +92,7 @@ class PelacakanPengajuanController extends Controller
             'tanggal_lahir' => ['required', 'date', 'before_or_equal:today', 'after_or_equal:1900-01-01'],
             'jenis_kelamin' => ['required', 'in:Laki-laki,Perempuan'],
             'status_perkawinan' => ['required', 'in:Belum Kawin,Kawin,Cerai Hidup,Cerai Mati'],
-            'status_hunian' => ['required', 'in:Warga,Kontrak,Kos,WargaTidakBerdomisili'],
+            'status_hunian' => ['required', 'in:Tetap,Kontrak,Kos'],
             'alamat_lengkap' => ['nullable', 'string', 'max:1000'],
         ]);
 
@@ -113,49 +117,69 @@ class PelacakanPengajuanController extends Controller
             return back()->withErrors(['access_token' => 'Token tidak sesuai dengan kode pengajuan.']);
         }
 
-        $usulan = $pengajuan->dataUsulan;
+        DB::transaction(function () use ($pengajuan, $request, $auditLogger): void {
+            $pengajuanTerkunci = PengajuanPendataan::query()
+                ->whereKey($pengajuan->id_pengajuan)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        if (! $usulan) {
-            return back()->withErrors(['akses' => 'Data usulan tidak ditemukan.']);
-        }
+            if ($pengajuanTerkunci->status !== StatusPengajuan::Revisi) {
+                abort(422, 'Pengajuan sudah tidak dapat direvisi.');
+            }
 
-        $catatanRevisi = $pengajuan->catatan_revisi;
+            $usulan = $pengajuanTerkunci->dataUsulan()->firstOrFail();
+            $catatanRevisi = $pengajuanTerkunci->catatan_revisi;
+            $sebelum = $usulan->only([
+                'nama_lengkap_usulan',
+                'tempat_lahir_usulan',
+                'tanggal_lahir_usulan',
+                'jenis_kelamin_usulan',
+                'status_perkawinan_usulan',
+                'status_hunian',
+                'alamat_lengkap',
+            ]);
+            $dataSesudah = [
+                'nama_lengkap_usulan' => (string) $request->string('nama_lengkap'),
+                'tempat_lahir_usulan' => (string) $request->string('tempat_lahir'),
+                'tanggal_lahir_usulan' => (string) $request->string('tanggal_lahir'),
+                'jenis_kelamin_usulan' => (string) $request->string('jenis_kelamin'),
+                'status_perkawinan_usulan' => (string) $request->string('status_perkawinan'),
+                'status_hunian' => (string) $request->string('status_hunian'),
+                'alamat_lengkap' => $request->string('alamat_lengkap')->toString() ?: null,
+            ];
 
-        $sebelum = $usulan->only([
-            'nama_lengkap_usulan',
-            'tempat_lahir_usulan',
-            'tanggal_lahir_usulan',
-            'jenis_kelamin_usulan',
-            'status_perkawinan_usulan',
-            'status_hunian',
-            'alamat_lengkap',
-        ]);
+            $usulan->update($dataSesudah);
+            $pengajuanTerkunci->update([
+                'status' => StatusPengajuan::Pending,
+                'catatan_revisi' => null,
+            ]);
 
-        $dataSesudah = [
-            'nama_lengkap_usulan' => (string) $request->string('nama_lengkap'),
-            'tempat_lahir_usulan' => (string) $request->string('tempat_lahir'),
-            'tanggal_lahir_usulan' => (string) $request->string('tanggal_lahir'),
-            'jenis_kelamin_usulan' => (string) $request->string('jenis_kelamin'),
-            'status_perkawinan_usulan' => (string) $request->string('status_perkawinan'),
-            'status_hunian' => (string) $request->string('status_hunian'),
-            'alamat_lengkap' => $request->string('alamat_lengkap')->toString() ?: null,
-        ];
+            RevisiPengajuan::create([
+                'id_pengajuan' => $pengajuanTerkunci->id_pengajuan,
+                'id_validator' => $pengajuanTerkunci->id_validator,
+                'catatan' => $catatanRevisi ?: 'Pengajuan diperbarui oleh pemohon.',
+                'data_sebelum' => $sebelum,
+                'data_sesudah' => $dataSesudah,
+                'diajukan_pada' => now(),
+                'diselesaikan_pada' => now(),
+            ]);
 
-        $usulan->update($dataSesudah);
-        $pengajuan->update([
-            'status' => StatusPengajuan::Pending,
-            'catatan_revisi' => null,
-        ]);
+            $auditLogger->catat(
+                KategoriLog::Pengajuan,
+                'pengajuan_dikirim_kembali_setelah_revisi',
+                'PengajuanPendataan',
+                $pengajuanTerkunci->id_pengajuan,
+                ['status' => 'Revisi'],
+                ['status' => 'Pending'],
+            );
+        }, 3);
 
-        RevisiPengajuan::create([
-            'id_pengajuan' => $pengajuan->id_pengajuan,
-            'id_validator' => $pengajuan->id_validator,
-            'catatan' => $catatanRevisi ?: 'Pengajuan diperbarui oleh pemohon.',
-            'data_sebelum' => $sebelum,
-            'data_sesudah' => $dataSesudah,
-            'diajukan_pada' => now(),
-            'diselesaikan_pada' => now(),
-        ]);
+        $notifikasiService->kirimKeKetuaRt(
+            'Pengajuan dikirim ulang setelah revisi',
+            'Pemohon telah memperbaiki pengajuan dan mengirimnya untuk ditinjau kembali.',
+            route('pendataan.status', $pengajuan),
+            'pendataan_revisi_kirim_'.$pengajuan->id_pengajuan,
+        );
 
         return redirect()
             ->route('lacak.index')

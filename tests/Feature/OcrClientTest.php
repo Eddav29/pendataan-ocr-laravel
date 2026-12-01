@@ -44,7 +44,7 @@ class OcrClientTest extends TestCase
 
         self::assertSame('ok', $hasil->status);
         self::assertSame('req-123', $hasil->requestId);
-        self::assertArrayNotHasKey('alamat', $hasil->fields);
+        self::assertSame('NILAI-RAHASIA', $hasil->fields['alamat']['value']);
         Http::assertSent(function (Request $request): bool {
             $body = $request->body();
 

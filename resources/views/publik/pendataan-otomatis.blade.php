@@ -10,7 +10,7 @@
             @php($pengajuanBerhasil = session('pengajuan_berhasil'))
             <div class="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900" role="status">
                 <p class="font-bold">Pengajuan berhasil dikirim.</p>
-                <p class="mt-2 text-sm">Kode pengajuan: <strong>{{ $pengajuanBerhasil->kode_pengajuan }}</strong></p>
+                <p class="mt-2 text-sm">Kode pengajuan: <strong>{{ data_get($pengajuanBerhasil, 'kode_pengajuan') }}</strong></p>
                 <p class="mt-2 break-all text-sm">Token akses: <strong>{{ session('token_pelacakan') }}</strong></p>
                 <p class="mt-2 text-xs">Simpan token ini dengan aman. Token tidak akan ditampilkan sebagai data publik.</p>
             </div>
@@ -143,7 +143,7 @@
                 @endif
             </section>
         @else
-            <form id="form-pendataan-otomatis" method="POST" action="{{ route('pendataan-otomatis.kirim') }}" class="mt-6 space-y-6">
+            <form id="form-pendataan-otomatis" method="POST" action="{{ route('pendataan-otomatis.kirim') }}" enctype="multipart/form-data" class="mt-6 space-y-6">
                 @csrf
                 <input type="hidden" name="id_wilayah" value="{{ $alamatDipilih->id_wilayah }}">
                 <input type="hidden" name="status_hunian" value="{{ $statusHunian }}">

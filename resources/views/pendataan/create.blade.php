@@ -115,10 +115,9 @@
                         <label>Status hunian
                             <select name="status_hunian" required class="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2">
                                 <option value="">Pilih</option>
-                                <option value="Warga">Warga berdomisili</option>
+                                <option value="Tetap">Penduduk tetap</option>
                                 <option value="Kontrak">Kontrak rumah</option>
                                 <option value="Kos">Kos/kamar</option>
-                                <option value="WargaTidakBerdomisili">Warga tidak berdomisili</option>
                             </select>
                         </label>
                         <label>Peran dalam KK

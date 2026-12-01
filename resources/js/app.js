@@ -237,31 +237,6 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 document.addEventListener('DOMContentLoaded', () => {
-    const publicToggle = document.querySelector('[data-nav-toggle]');
-    const publicDrawer = document.querySelector('[data-nav-drawer]');
-
-    if (publicToggle instanceof HTMLButtonElement && publicDrawer instanceof HTMLElement) {
-        const setPublicNav = (open) => {
-            publicDrawer.hidden = !open;
-            publicToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-        };
-
-        publicToggle.addEventListener('click', () => {
-            setPublicNav(publicDrawer.hidden);
-        });
-
-        publicDrawer.querySelectorAll('[data-nav-close]').forEach((el) => {
-            el.addEventListener('click', () => setPublicNav(false));
-        });
-
-        document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && !publicDrawer.hidden) {
-                setPublicNav(false);
-                publicToggle.focus();
-            }
-        });
-    }
-
     const sidebar = document.querySelector('[data-sidebar]');
     const sidebarToggle = document.querySelector('[data-sidebar-toggle]');
 

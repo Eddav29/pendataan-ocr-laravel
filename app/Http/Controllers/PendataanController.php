@@ -3,6 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Enums\JenisPengajuan;
+use App\Enums\KategoriLog;
+use App\Enums\RoleUser;
 use App\Enums\StatusAkun;
 use App\Enums\StatusPengajuan;
 use App\Models\DataUsulan;
@@ -10,7 +12,12 @@ use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
 use App\Models\PengajuanPendataan;
 use App\Models\RevisiPengajuan;
+use App\Models\User;
 use App\Models\Wilayah;
+use App\Services\Audit\AuditLogger;
+use App\Services\Nik\NikGuard;
+use App\Services\Notifikasi\NotifikasiService;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,21 +46,22 @@ class PendataanController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, NotifikasiService $notifikasiService): RedirectResponse
     {
         $validated = $request->validate([
             'id_wilayah' => ['required', 'integer', 'exists:wilayah,id_wilayah'],
-            'pilihan_kk' => ['required', 'in:baru,existing'],
+            'pilihan_kk' => ['nullable', 'required_if:status_hunian,Tetap', 'in:baru,existing'],
             'id_kk' => ['nullable', 'integer', 'required_if:pilihan_kk,existing', 'exists:kartu_keluarga,id_kk'],
             'nomor_kk' => ['nullable', 'required_if:pilihan_kk,baru', 'digits:16'],
-            'nik' => ['required', 'digits:16'],
+            'nik' => ['nullable', 'digits:16'],
             'nama_lengkap' => ['required', 'string', 'max:150'],
             'tempat_lahir' => ['required', 'string', 'max:100'],
             'tanggal_lahir' => ['required', 'date'],
             'jenis_kelamin' => ['required', 'in:Laki-laki,Perempuan'],
             'status_perkawinan' => ['required', 'in:Belum Kawin,Kawin,Cerai Hidup,Cerai Mati'],
-            'status_hunian' => ['required', 'in:Warga,Kontrak,Kos,WargaTidakBerdomisili'],
-            'role_kk' => ['required', 'in:KepalaKeluarga,Anggota'],
+            'status_hunian' => ['required', 'in:Tetap,Kontrak,Kos'],
+            'kategori_penghuni' => ['nullable', 'in:Mahasiswa,Pekerja'],
+            'role_kk' => ['nullable', 'required_if:status_hunian,Tetap', 'in:KepalaKeluarga,Anggota'],
             'kampus' => ['nullable', 'string', 'max:150'],
             'keterangan_kamar' => ['nullable', 'string', 'max:100'],
             'golongan_darah' => ['nullable', 'in:A,B,AB,O,-'],
@@ -64,11 +72,14 @@ class PendataanController extends Controller
             'jurusan' => ['nullable', 'string', 'max:150'],
             'alamat_lengkap' => ['nullable', 'string'],
             'alamat_kartu' => ['nullable', 'string'],
+            'program_studi' => ['nullable', 'string', 'max:150'],
+            'pekerjaan' => ['nullable', 'string', 'max:150'],
+            'organisasi_perusahaan' => ['nullable', 'string', 'max:150'],
         ]);
 
         $wilayah = Wilayah::query()->findOrFail($validated['id_wilayah']);
 
-        if ($validated['pilihan_kk'] === 'existing') {
+        if (($validated['pilihan_kk'] ?? null) === 'existing') {
             $kk = KartuKeluarga::query()
                 ->whereKey($validated['id_kk'])
                 ->where('id_wilayah', $wilayah->id_wilayah)
@@ -76,8 +87,11 @@ class PendataanController extends Controller
 
             $jenis = JenisPengajuan::TambahAnggota;
             $kkTarget = $kk->id_kk;
-        } else {
+        } elseif (($validated['pilihan_kk'] ?? null) === 'baru') {
             $jenis = JenisPengajuan::TambahKK;
+            $kkTarget = null;
+        } else {
+            $jenis = JenisPengajuan::PendataanAwal;
             $kkTarget = null;
         }
 
@@ -116,10 +130,28 @@ class PendataanController extends Controller
                 'jurusan' => $validated['jurusan'] ?? null,
                 'alamat_lengkap' => $validated['alamat_lengkap'] ?? null,
                 'alamat_kartu' => $validated['alamat_kartu'] ?? null,
+                'kategori_penghuni' => $validated['kategori_penghuni'] ?? null,
+                'program_studi' => $validated['program_studi'] ?? null,
+                'pekerjaan' => $validated['pekerjaan'] ?? null,
+                'organisasi_perusahaan' => $validated['organisasi_perusahaan'] ?? null,
             ]);
 
             return $pengajuan;
         });
+
+        $notifikasiService->kirim(
+            $pengajuan->pembuat,
+            'Pengajuan pendataan dikirim',
+            'Pengajuan Anda telah diterima dan menunggu validasi Ketua RT.',
+            route('pendataan.status', $pengajuan),
+            'pendataan_dikirim_'.$pengajuan->id_pengajuan,
+        );
+        $notifikasiService->kirimKeKetuaRt(
+            'Pengajuan pendataan baru',
+            'Ada pengajuan pendataan yang perlu ditinjau.',
+            route('pendataan.status', $pengajuan),
+            'pendataan_baru_'.$pengajuan->id_pengajuan,
+        );
 
         return redirect()
             ->route('pendataan.status', $pengajuan)
@@ -128,96 +160,165 @@ class PendataanController extends Controller
 
     public function status(PengajuanPendataan $pengajuan): View
     {
-        abort_unless(auth()->id() === $pengajuan->id_user, 403);
+        $user = auth()->user();
+        abort_unless(
+            auth()->id() === $pengajuan->id_user
+                || $user?->role_user->value === 'KetuaRT',
+            403,
+        );
 
-        $pengajuan->load(['dataUsulan', 'kkTarget', 'pembuat']);
+        $pengajuan->load([
+            'dataUsulan',
+            'kkTarget',
+            'pembuat',
+            'dokumen',
+            'revisi.validator',
+        ]);
 
         return view('pendataan.status', ['pengajuan' => $pengajuan]);
     }
 
-    public function approve(PengajuanPendataan $pengajuan): RedirectResponse
+    public function approve(PengajuanPendataan $pengajuan, NikGuard $nikGuard, AuditLogger $auditLogger, NotifikasiService $notifikasiService): RedirectResponse
     {
         abort_unless(auth()->user()?->role_user->value === 'KetuaRT', 403);
 
-        abort_unless(in_array($pengajuan->status->value, [
-            StatusPengajuan::Pending->value,
-            StatusPengajuan::Revisi->value,
-        ], true), 422);
+        try {
+            DB::transaction(function () use ($pengajuan, $nikGuard, $auditLogger): void {
+                $pengajuanTerkunci = PengajuanPendataan::query()
+                    ->whereKey($pengajuan->id_pengajuan)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-        DB::transaction(function () use ($pengajuan) {
-            $usulan = $pengajuan->dataUsulan()->firstOrFail();
+                abort_unless(in_array($pengajuanTerkunci->status->value, [
+                    StatusPengajuan::Pending->value,
+                    StatusPengajuan::Revisi->value,
+                ], true), 422);
 
-            $idKK = $pengajuan->kkTarget?->id_kk;
-            if (! $idKK) {
-                $kk = KartuKeluarga::create([
-                    'nomor_kk' => $usulan->nomor_kk_usulan,
+                if ($pengajuanTerkunci->id_penduduk_target !== null) {
+                    abort(422, 'Pengajuan ini sudah memiliki penduduk atau telah diproses.');
+                }
+
+                $usulan = $pengajuanTerkunci->dataUsulan()->firstOrFail();
+                $nikGuard->pastikanBelumAda(
+                    $usulan->nik,
+                    kecualikanIdPengajuan: $pengajuanTerkunci->id_pengajuan,
+                );
+
+                $idKK = $pengajuanTerkunci->kkTarget?->id_kk;
+                if (! $idKK) {
+                    $kk = KartuKeluarga::create([
+                        'nomor_kk' => $usulan->nomor_kk_usulan,
+                        'id_wilayah' => $usulan->wilayah_usulan,
+                    ]);
+                    $idKK = $kk->id_kk;
+                }
+
+                $penduduk = Penduduk::create([
+                    'nik' => $usulan->nik,
+                    'nama_lengkap' => $usulan->nama_lengkap_usulan,
+                    'tempat_lahir' => $usulan->tempat_lahir_usulan,
+                    'tanggal_lahir' => $usulan->tanggal_lahir_usulan,
+                    'jenis_kelamin' => $usulan->jenis_kelamin_usulan,
+                    'status_perkawinan' => $usulan->status_perkawinan_usulan,
+                    'status_hunian' => $usulan->status_hunian,
+                    'role_kk' => $usulan->role_kk_usulan,
+                    'kampus' => $usulan->kampus_usulan,
+                    'keterangan_kamar' => $usulan->keterangan_kamar_usulan,
+                    'id_kk' => $idKK,
                     'id_wilayah' => $usulan->wilayah_usulan,
+                    'golongan_darah' => $usulan->golongan_darah,
+                    'kewarganegaraan' => $usulan->kewarganegaraan,
+                    'berlaku_sampai' => $usulan->berlaku_sampai,
+                    'nim' => $usulan->nim,
+                    'nomor_sim' => $usulan->nomor_sim,
+                    'jurusan' => $usulan->jurusan,
+                    'alamat_lengkap' => $usulan->alamat_lengkap,
+                    'alamat_kartu' => $usulan->alamat_kartu,
+                    'kategori_penghuni' => $usulan->kategori_penghuni,
+                    'program_studi' => $usulan->program_studi,
+                    'pekerjaan' => $usulan->pekerjaan,
+                    'organisasi_perusahaan' => $usulan->organisasi_perusahaan,
                 ]);
-                $idKK = $kk->id_kk;
+
+                $pembuat = $pengajuanTerkunci->pembuat()->first();
+                if (
+                    $pembuat instanceof User
+                    && $pembuat->role_user === RoleUser::Warga
+                    && $pembuat->id_penduduk === null
+                ) {
+                    $pembuat->update([
+                        'id_penduduk' => $penduduk->id_penduduk,
+                        'status_aktif' => StatusAkun::Aktif,
+                    ]);
+                }
+                $pengajuanTerkunci->update([
+                    'status' => StatusPengajuan::Disetujui,
+                    'tanggal_validasi' => now(),
+                    'id_validator' => auth()->id(),
+                    'id_penduduk_target' => $penduduk->id_penduduk,
+                    'nik_aktif' => null,
+                    'access_token_revoked_at' => now(),
+                ]);
+
+                $auditLogger->catat(
+                    KategoriLog::Pengajuan,
+                    'pengajuan_disetujui',
+                    'PengajuanPendataan',
+                    $pengajuanTerkunci->id_pengajuan,
+                    ['status' => 'Pending'],
+                    ['status' => 'Disetujui', 'id_penduduk' => $penduduk->id_penduduk],
+                );
+            }, 3);
+        } catch (QueryException $exception) {
+            $mapped = NikGuard::petakanPelanggaranUnique($exception);
+            if ($mapped !== null) {
+                throw $mapped;
             }
 
-            $penduduk = Penduduk::create([
-                'nik' => $usulan->nik,
-                'nama_lengkap' => $usulan->nama_lengkap_usulan,
-                'tempat_lahir' => $usulan->tempat_lahir_usulan,
-                'tanggal_lahir' => $usulan->tanggal_lahir_usulan,
-                'jenis_kelamin' => $usulan->jenis_kelamin_usulan,
-                'status_perkawinan' => $usulan->status_perkawinan_usulan,
-                'status_hunian' => $usulan->status_hunian,
-                'role_kk' => $usulan->role_kk_usulan,
-                'kampus' => $usulan->kampus_usulan,
-                'keterangan_kamar' => $usulan->keterangan_kamar_usulan,
-                'id_kk' => $idKK,
-                'id_wilayah' => $usulan->wilayah_usulan,
-                'golongan_darah' => $usulan->golongan_darah,
-                'kewarganegaraan' => $usulan->kewarganegaraan,
-                'berlaku_sampai' => $usulan->berlaku_sampai,
-                'nim' => $usulan->nim,
-                'nomor_sim' => $usulan->nomor_sim,
-                'jurusan' => $usulan->jurusan,
-                'alamat_lengkap' => $usulan->alamat_lengkap,
-                'alamat_kartu' => $usulan->alamat_kartu,
-            ]);
+            throw $exception;
+        }
 
-            $pengajuan->pembuat->update(['id_penduduk' => $penduduk->id_penduduk]);
-            $pengajuan->pembuat->update([
-                'status_aktif' => StatusAkun::Aktif,
-            ]);
-            $pengajuan->update([
-                'status' => StatusPengajuan::Disetujui,
-                'tanggal_validasi' => now(),
-                'id_validator' => auth()->id(),
-                'access_token_revoked_at' => now(),
-            ]);
-        });
+        $pengajuan->refresh();
+        $notifikasiService->kirim(
+            $pengajuan->pembuat,
+            'Pengajuan pendataan disetujui',
+            'Pengajuan Anda telah disetujui dan menjadi data penduduk resmi.',
+            route('pendataan.status', $pengajuan),
+            'pendataan_disetujui_'.$pengajuan->id_pengajuan,
+        );
 
         return back()->with('success', 'Pengajuan telah disetujui dan menjadi data penduduk resmi.');
     }
 
-    public function requestRevision(PengajuanPendataan $pengajuan, Request $request): RedirectResponse
+    public function requestRevision(PengajuanPendataan $pengajuan, Request $request, AuditLogger $auditLogger, NotifikasiService $notifikasiService): RedirectResponse
     {
         abort_unless(auth()->user()?->role_user->value === 'KetuaRT', 403);
-        abort_unless($pengajuan->status === StatusPengajuan::Pending, 422);
 
         $validated = $request->validate([
             'catatan_revisi' => ['required', 'string', 'max:2000'],
         ]);
 
-        DB::transaction(function () use ($pengajuan, $validated): void {
-            $sebelum = $pengajuan->dataUsulan?->only([
+        DB::transaction(function () use ($pengajuan, $validated, $auditLogger): void {
+            $pengajuanTerkunci = PengajuanPendataan::query()
+                ->whereKey($pengajuan->id_pengajuan)
+                ->lockForUpdate()
+                ->firstOrFail();
+            abort_unless($pengajuanTerkunci->status === StatusPengajuan::Pending, 422);
+
+            $sebelum = $pengajuanTerkunci->dataUsulan?->only([
                 'nik', 'nama_lengkap_usulan', 'tempat_lahir_usulan',
                 'tanggal_lahir_usulan', 'jenis_kelamin_usulan',
                 'status_perkawinan_usulan', 'status_hunian', 'alamat_lengkap',
             ]) ?? [];
 
-            $pengajuan->update([
+            $pengajuanTerkunci->update([
                 'status' => StatusPengajuan::Revisi,
                 'catatan_revisi' => $validated['catatan_revisi'],
                 'id_validator' => auth()->id(),
             ]);
 
             RevisiPengajuan::create([
-                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'id_pengajuan' => $pengajuanTerkunci->id_pengajuan,
                 'id_validator' => auth()->id(),
                 'catatan' => $validated['catatan_revisi'],
                 'data_sebelum' => $sebelum,
@@ -225,25 +326,48 @@ class PendataanController extends Controller
                 'diajukan_pada' => now(),
                 'diselesaikan_pada' => null,
             ]);
-        });
+
+            $auditLogger->catat(
+                KategoriLog::Pengajuan,
+                'pengajuan_diminta_revisi',
+                'PengajuanPendataan',
+                $pengajuanTerkunci->id_pengajuan,
+                ['status' => 'Pending'],
+                ['status' => 'Revisi', 'catatan_revisi' => $validated['catatan_revisi']],
+            );
+        }, 3);
+
+        $pengajuan->refresh();
+        $notifikasiService->kirim(
+            $pengajuan->pembuat,
+            'Pengajuan pendataan memerlukan revisi',
+            'Ketua RT meminta perbaikan pada pengajuan Anda.',
+            route('pendataan.status', $pengajuan),
+            'pendataan_revisi_'.$pengajuan->id_pengajuan,
+        );
 
         return back()->with('success', 'Pengajuan dikembalikan untuk revisi.');
     }
 
-    public function reject(PengajuanPendataan $pengajuan, Request $request): RedirectResponse
+    public function reject(PengajuanPendataan $pengajuan, Request $request, AuditLogger $auditLogger, NotifikasiService $notifikasiService): RedirectResponse
     {
         abort_unless(auth()->user()?->role_user->value === 'KetuaRT', 403);
-        abort_unless(in_array($pengajuan->status->value, [
-            StatusPengajuan::Pending->value,
-            StatusPengajuan::Revisi->value,
-        ], true), 422);
 
         $validated = $request->validate([
             'alasan_penolakan' => ['required', 'string', 'max:2000'],
         ]);
 
-        DB::transaction(function () use ($pengajuan, $validated): void {
-            $pengajuan->update([
+        DB::transaction(function () use ($pengajuan, $validated, $auditLogger): void {
+            $pengajuanTerkunci = PengajuanPendataan::query()
+                ->whereKey($pengajuan->id_pengajuan)
+                ->lockForUpdate()
+                ->firstOrFail();
+            abort_unless(in_array($pengajuanTerkunci->status->value, [
+                StatusPengajuan::Pending->value,
+                StatusPengajuan::Revisi->value,
+            ], true), 422);
+
+            $pengajuanTerkunci->update([
                 'status' => StatusPengajuan::Ditolak,
                 'alasan_penolakan' => $validated['alasan_penolakan'],
                 'tanggal_validasi' => now(),
@@ -252,10 +376,28 @@ class PendataanController extends Controller
                 'nik_aktif' => null,
             ]);
 
-            $pengajuan->pembuat->update([
+            $pengajuanTerkunci->pembuat()->update([
                 'status_aktif' => StatusAkun::Nonaktif,
             ]);
-        });
+
+            $auditLogger->catat(
+                KategoriLog::Pengajuan,
+                'pengajuan_ditolak',
+                'PengajuanPendataan',
+                $pengajuanTerkunci->id_pengajuan,
+                ['status' => $pengajuanTerkunci->getOriginal('status')],
+                ['status' => 'Ditolak', 'alasan_penolakan' => $validated['alasan_penolakan']],
+            );
+        }, 3);
+
+        $pengajuan->refresh();
+        $notifikasiService->kirim(
+            $pengajuan->pembuat,
+            'Pengajuan pendataan ditolak',
+            'Pengajuan Anda ditolak. Periksa alasan penolakan pada detail pengajuan.',
+            route('pendataan.status', $pengajuan),
+            'pendataan_ditolak_'.$pengajuan->id_pengajuan,
+        );
 
         return back()->with('success', 'Pengajuan ditolak.');
     }

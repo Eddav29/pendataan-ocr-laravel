@@ -136,13 +136,13 @@ test('enum checks reject invalid values', function () {
     $assertRejected('penduduk', [
         'nik' => '1111111111111111', 'nama_lengkap' => 'X', 'tempat_lahir' => 'Y',
         'tanggal_lahir' => '2000-01-01', 'jenis_kelamin' => 'Invalid',
-        'status_perkawinan' => 'Belum Kawin', 'status_hunian' => 'Warga',
+        'status_perkawinan' => 'Belum Kawin', 'status_hunian' => 'Tetap',
         'role_kk' => 'Anggota', 'id_kk' => $kk->id_kk,
     ]);
     $assertRejected('penduduk', [
         'nik' => '1111111111111112', 'nama_lengkap' => 'X', 'tempat_lahir' => 'Y',
         'tanggal_lahir' => '2000-01-01', 'jenis_kelamin' => 'Laki-laki',
-        'status_perkawinan' => 'Invalid', 'status_hunian' => 'Warga',
+        'status_perkawinan' => 'Invalid', 'status_hunian' => 'Tetap',
         'role_kk' => 'Anggota', 'id_kk' => $kk->id_kk,
     ]);
     $assertRejected('penduduk', [
@@ -154,7 +154,7 @@ test('enum checks reject invalid values', function () {
     $assertRejected('penduduk', [
         'nik' => '1111111111111114', 'nama_lengkap' => 'X', 'tempat_lahir' => 'Y',
         'tanggal_lahir' => '2000-01-01', 'jenis_kelamin' => 'Laki-laki',
-        'status_perkawinan' => 'Belum Kawin', 'status_hunian' => 'Warga',
+        'status_perkawinan' => 'Belum Kawin', 'status_hunian' => 'Tetap',
         'role_kk' => 'Invalid', 'id_kk' => $kk->id_kk,
     ]);
 
@@ -324,7 +324,7 @@ test('submission creates only a pending proposal until approval', function () {
         'tanggal_lahir' => '2000-01-02',
         'jenis_kelamin' => 'Perempuan',
         'status_perkawinan' => 'Belum Kawin',
-        'status_hunian' => 'Warga',
+        'status_hunian' => 'Tetap',
         'role_kk' => 'Anggota',
         'golongan_darah' => 'O',
         'kewarganegaraan' => 'WNI',

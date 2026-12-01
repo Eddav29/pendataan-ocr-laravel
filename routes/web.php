@@ -106,6 +106,8 @@ Route::get('/ketua-rt/dashboard', [KetuaRtDashboardController::class, 'index'])
     ->middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])
     ->name('ketua-rt.dashboard');
 Route::middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])->group(function (): void {
+    Route::get('/ketua-rt/penduduk/export.csv', [KetuaRtDashboardController::class, 'exportPenduduk'])
+        ->name('ketua-rt.penduduk.export');
     Route::get('/ketua-rt/kk/{kartuKeluarga:id_kk}', [KartuKeluargaController::class, 'show'])
         ->name('ketua-rt.kk.show');
     Route::get('/ketua-rt/kk/{kartuKeluarga:id_kk}/anggota/tambah', [KartuKeluargaController::class, 'createAnggota'])
