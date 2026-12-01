@@ -23,7 +23,7 @@ class PendudukFactory extends Factory
             'tanggal_lahir' => fake()->date(),
             'jenis_kelamin' => fake()->randomElement(JenisKelamin::cases()),
             'status_perkawinan' => fake()->randomElement(StatusPerkawinan::cases()),
-            'status_hunian' => StatusHunian::Warga,
+            'status_hunian' => StatusHunian::Tetap,
             'role_kk' => RoleKk::Anggota,
             'kampus' => null,
             'keterangan_kamar' => null,
