@@ -44,7 +44,7 @@ class TampilanTest extends TestCase
             ->assertOk()
             ->assertSee('action="'.route('logout').'"', false)
             ->assertSee('name="_token"', false)
-            ->assertSee(__('pendataan.ui.ganti_kata_sandi', [], 'id'));
+            ->assertSee('Profil akun');
 
         $ketua = User::factory()->ketuaRt()->create(['status_aktif' => StatusAkun::Aktif]);
         $this->actingAs($ketua);
