@@ -18,11 +18,13 @@ class InAppNotification extends Notification
         private readonly string $jenis,
     ) {}
 
+    /** @return list<string> */
     public function via(object $notifiable): array
     {
         return ['database'];
     }
 
+    /** @return array<string, string|null> */
     public function toDatabase(object $notifiable): array
     {
         return [
@@ -33,6 +35,7 @@ class InAppNotification extends Notification
         ];
     }
 
+    /** @return array<string, string|null> */
     public function toArray(object $notifiable): array
     {
         return $this->toDatabase($notifiable);

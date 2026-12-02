@@ -14,6 +14,7 @@ class PerbaruiProfilRequest extends FormRequest
         return $this->user() !== null;
     }
 
+    /** @return array<string, mixed> */
     public function rules(): array
     {
         $user = $this->user();

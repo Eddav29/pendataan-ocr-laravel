@@ -32,7 +32,7 @@ class NotifikasiController extends Controller
             $item->markAsRead();
         }
 
-        $tautan = is_array($item->data) ? ($item->data['tautan'] ?? null) : null;
+        $tautan = $item->data['tautan'] ?? null;
 
         return is_string($tautan) && str_starts_with($tautan, '/')
             ? redirect()->to($tautan)

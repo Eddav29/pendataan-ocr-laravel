@@ -17,7 +17,7 @@ class NotifikasiService
             ->limit(100)
             ->get()
             ->contains(function ($notification) use ($jenis, $tautan): bool {
-                $data = is_array($notification->data) ? $notification->data : [];
+                $data = $notification->data;
 
                 return ($data['jenis'] ?? null) === $jenis
                     && ($data['tautan'] ?? null) === $tautan;

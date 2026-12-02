@@ -14,6 +14,7 @@ class KartuKeluargaTableRequest extends FormRequest
         return true;
     }
 
+    /** @return array<string, mixed> */
     public function rules(): array
     {
         return [
@@ -32,6 +33,7 @@ class KartuKeluargaTableRequest extends FormRequest
         ];
     }
 
+    /** @return array<string, mixed> */
     public function filters(): array
     {
         return $this->validated();

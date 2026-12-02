@@ -15,6 +15,7 @@ class GantiKataSandiRequest extends FormRequest
         return $this->user() !== null;
     }
 
+    /** @return array<string, mixed> */
     public function rules(): array
     {
         return [
@@ -29,6 +30,7 @@ class GantiKataSandiRequest extends FormRequest
         ];
     }
 
+    /** @return array<int, callable> */
     public function after(): array
     {
         return [

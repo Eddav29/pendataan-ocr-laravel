@@ -60,7 +60,6 @@ class LayananAdministrasiController extends Controller
             'keperluan' => ['required', 'string', 'max:500'],
             'keterangan' => ['nullable', 'string', 'max:2000'],
             'dokumen.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
-            'dokumen.*' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ]);
 
         $user = $request->user();

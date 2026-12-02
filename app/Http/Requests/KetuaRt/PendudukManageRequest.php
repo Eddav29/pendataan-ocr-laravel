@@ -20,6 +20,7 @@ class PendudukManageRequest extends FormRequest
         return $this->user()?->role_user->value === 'KetuaRT';
     }
 
+    /** @return array<string, mixed> */
     public function rules(): array
     {
         $penduduk = $this->route('penduduk');

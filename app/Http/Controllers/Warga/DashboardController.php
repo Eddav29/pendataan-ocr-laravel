@@ -55,7 +55,7 @@ class DashboardController extends Controller
             'penduduk' => $penduduk,
             'nikTersamar' => $penduduk ? Masker::nik($penduduk->nik) : null,
             'kartuKeluarga' => $kartuKeluarga,
-            'anggotaKk' => $kartuKeluarga?->anggota ?? collect(),
+            'anggotaKk' => optional($kartuKeluarga)->anggota ?? collect(),
             'riwayatPengajuan' => $riwayatPengajuan,
             'pengajuanTerbaru' => $riwayatPengajuan->first(),
             'notifikasiTerbaru' => $user->notifications()->latest()->limit(5)->get(),

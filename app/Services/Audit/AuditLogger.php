@@ -13,6 +13,10 @@ use Illuminate\Support\Str;
 
 class AuditLogger
 {
+    /**
+     * @param  array<string, mixed>|null  $nilaiLama
+     * @param  array<string, mixed>|null  $nilaiBaru
+     */
     public function catat(
         KategoriLog $kategori,
         string $aksi,
@@ -27,7 +31,7 @@ class AuditLogger
 
         return LogAktivitas::create([
             'id_user' => $pengguna?->id_user,
-            'nama_aktor' => $pengguna?->nama ?? 'SISTEM',
+            'nama_aktor' => optional($pengguna)->nama ?? 'SISTEM',
             'kategori' => $kategori,
             'aksi' => $aksi,
             'target_tipe' => $targetTipe,
@@ -38,6 +42,10 @@ class AuditLogger
         ]);
     }
 
+    /**
+     * @param  array<string, mixed>|null  $nilai
+     * @return array<string, mixed>|null
+     */
     private function sanitasi(?array $nilai): ?array
     {
         if ($nilai === null) {
