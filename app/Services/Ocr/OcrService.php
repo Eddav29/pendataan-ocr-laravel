@@ -67,6 +67,11 @@ class OcrService
                 true,
                 (string) __('pendataan.ocr.manual'),
             );
+        } catch (\Throwable $exception) {
+            $this->pengolahGambar->hapusSementara($token);
+            session()->forget(self::KUNCI_SESI);
+
+            throw $exception;
         }
 
         if ($hasil->status === 'quality_failed') {

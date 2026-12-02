@@ -8,6 +8,9 @@ return [
     'nik_sudah_terdaftar' => 'NIK sudah terdaftar.',
     'nik_dalam_pengajuan' => 'NIK sedang dalam proses pengajuan lain.',
     'nik_duplikat_umum' => 'Data dengan identitas tersebut sudah terdaftar.',
+    'dokumen_tidak_valid' => 'Nomor dokumen tidak valid.',
+    'dokumen_sudah_terdaftar' => 'Dokumen sudah terdaftar.',
+    'dokumen_dalam_pengajuan' => 'Dokumen sedang digunakan dalam pengajuan lain.',
     'ocr' => [
         'berkas_terlalu_besar' => 'Ukuran foto maksimal 5 MB.',
         'tipe_tidak_didukung' => 'Format foto tidak didukung. Gunakan JPG, PNG, atau WebP.',

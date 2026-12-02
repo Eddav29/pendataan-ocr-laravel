@@ -23,7 +23,7 @@ class OcrClientTest extends TestCase
         config([
             'ocr.url' => 'http://ocr.test/',
             'ocr.service_key' => 'test-service-key',
-            'ocr.timeout' => 30,
+            'ocr.timeout' => 25,
             'ocr.connect_timeout' => 5,
             'ocr.retries' => 1,
             'ocr.retry_delay_ms' => 1000,

@@ -16,7 +16,7 @@ class PengolahGambar
         $ukuranAsli = $berkas->getSize();
         $batasUkuran = (int) config('ocr.max_upload_bytes');
 
-        if ($ukuranAsli === false || $ukuranAsli === null) {
+        if ($ukuranAsli === false) {
             $this->tolak('gambar_rusak');
         }
 
@@ -39,7 +39,7 @@ class PengolahGambar
 
         $info = @getimagesizefromstring($isi);
 
-        if (! is_array($info) || ! isset($info[0], $info[1])) {
+        if (! is_array($info)) {
             $this->tolak('gambar_rusak');
         }
 
@@ -171,6 +171,11 @@ class PengolahGambar
         }
 
         $putih = imagecolorallocate($latar, 255, 255, 255);
+        if ($putih === false) {
+            imagedestroy($latar);
+            $this->tolak('gambar_rusak');
+        }
+
         imagefill($latar, 0, 0, $putih);
         imagealphablending($latar, true);
 

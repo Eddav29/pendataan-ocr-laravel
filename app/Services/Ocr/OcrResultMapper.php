@@ -83,7 +83,6 @@ class OcrResultMapper
 
             if (
                 is_array($field)
-                && isset($field['confidence'])
                 && $field['confidence'] < $ambang
             ) {
                 $periksaKembali[] = $kunciForm;

@@ -7,8 +7,6 @@ namespace App\Services\Ocr;
 use App\Enums\JenisDokumen;
 use App\Exceptions\OcrGagalException;
 use Illuminate\Http\Client\ConnectionException;
-use Illuminate\Http\Client\Request as ClientRequest;
-use Illuminate\Http\Client\RequestException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
@@ -57,33 +55,80 @@ class OcrClient
         }
 
         $percobaan = 0;
+        $maksimalPercobaan = max(1, (int) config('ocr.retries', 1) + 1);
+        $batasDetik = max(1, (int) config('ocr.timeout', 25));
+        $jedaMs = max(0, (int) config('ocr.retry_delay_ms', 1000));
+        $batasWaktu = hrtime(true) + ($batasDetik * 1_000_000_000);
+        $respons = null;
+        $exceptionKoneksi = null;
 
-        try {
-            $respons = Http::withHeaders([
-                'X-Service-Key' => $kunci,
-                'X-Request-Id' => $requestId,
-            ])
-                ->connectTimeout((int) config('ocr.connect_timeout', 5))
-                ->timeout((int) config('ocr.timeout', 30))
-                ->retry(
-                    max(1, (int) config('ocr.retries', 1) + 1),
-                    (int) config('ocr.retry_delay_ms', 1000),
-                    static fn (mixed $exception): bool => $exception instanceof ConnectionException
-                        || ($exception instanceof RequestException && $exception->response->serverError()),
-                    throw: false,
-                )
-                ->beforeSending(static function (ClientRequest $request) use (&$percobaan): void {
-                    $percobaan++;
-                })
-                ->attach('file', $isiJpeg, 'dokumen.jpg', ['Content-Type' => 'image/jpeg'])
-                ->post(
-                    rtrim($url, '/').'/v1/ocr/extract',
-                    ['document_type' => $jenis->value],
-                );
-        } catch (ConnectionException) {
-            $this->catatGagal($requestId, null, 'layanan', 'koneksi_gagal', $percobaan);
+        for ($percobaanSaatIni = 1; $percobaanSaatIni <= $maksimalPercobaan; $percobaanSaatIni++) {
+            $sisaNanodetik = $batasWaktu - hrtime(true);
+            if ($sisaNanodetik <= 0) {
+                break;
+            }
 
-            throw new OcrGagalException((string) __('pendataan.ocr.layanan_tidak_tersedia'));
+            $sisaDetik = max(0.001, $sisaNanodetik / 1_000_000_000);
+            $timeoutKoneksi = min((float) config('ocr.connect_timeout', 5), $sisaDetik);
+            $exceptionKoneksi = null;
+            $respons = null;
+
+            try {
+                $percobaan++;
+                $respons = Http::withHeaders([
+                    'X-Service-Key' => $kunci,
+                    'X-Request-Id' => $requestId,
+                ])
+                    ->connectTimeout($timeoutKoneksi)
+                    ->timeout($sisaDetik)
+                    ->attach('file', $isiJpeg, 'dokumen.jpg', ['Content-Type' => 'image/jpeg'])
+                    ->post(
+                        rtrim($url, '/').'/v1/ocr/extract',
+                        ['document_type' => $jenis->value],
+                    );
+            } catch (ConnectionException $exception) {
+                $exceptionKoneksi = $exception;
+            }
+
+            $bolehCobaLagi = $percobaanSaatIni < $maksimalPercobaan
+                && ($exceptionKoneksi instanceof ConnectionException
+                    || $respons->serverError());
+
+            if (! $bolehCobaLagi) {
+                break;
+            }
+
+            $sisaNanodetik = $batasWaktu - hrtime(true);
+            if ($sisaNanodetik <= 0) {
+                break;
+            }
+
+            $jedaMikrodetik = min(
+                $jedaMs * 1000,
+                intdiv($sisaNanodetik, 1000),
+            );
+            if ($jedaMikrodetik > 0) {
+                usleep($jedaMikrodetik);
+            }
+        }
+
+        if ($exceptionKoneksi instanceof ConnectionException && $respons === null) {
+            $kode = $batasWaktu - hrtime(true) <= 0 ? 'ocr_timeout' : 'koneksi_gagal';
+            $this->catatGagal($requestId, null, 'layanan', $kode, $percobaan);
+
+            throw new OcrGagalException(
+                (string) __('pendataan.ocr.layanan_tidak_tersedia'),
+                kodeLayanan: $kode,
+            );
+        }
+
+        if ($respons === null) {
+            $this->catatGagal($requestId, null, 'layanan', 'ocr_timeout', $percobaan);
+
+            throw new OcrGagalException(
+                (string) __('pendataan.ocr.layanan_tidak_tersedia'),
+                kodeLayanan: 'ocr_timeout',
+            );
         }
 
         $requestIdRespons = $this->requestIdAman(

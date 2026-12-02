@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\JenisDokumen;
+use App\Services\Ocr\OcrClient;
 use App\Services\Ocr\OcrService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\Test;
+use RuntimeException;
 use Tests\Support\GambarUji;
 use Tests\TestCase;
 
@@ -147,6 +150,30 @@ class OcrEndpointTest extends TestCase
 
         Http::assertNothingSent();
         self::assertSame([], Storage::disk('identitas')->allFiles('tmp'));
+    }
+
+    #[Test]
+    public function it_removes_the_temporary_file_when_an_unexpected_ocr_exception_occurs(): void
+    {
+        $this->app->instance(
+            OcrClient::class,
+            \Mockery::mock(OcrClient::class)
+                ->shouldReceive('ekstrak')
+                ->andThrow(new RuntimeException('synthetic OCR failure'))
+                ->getMock(),
+        );
+
+        try {
+            app(OcrService::class)->proses(
+                UploadedFile::fake()->createWithContent('ktp.jpg', GambarUji::jpeg()),
+                JenisDokumen::KTP,
+            );
+            self::fail('Exception OCR sintetis harus diteruskan.');
+        } catch (RuntimeException $exception) {
+            self::assertSame('synthetic OCR failure', $exception->getMessage());
+            self::assertSame([], Storage::disk('identitas')->allFiles('tmp'));
+            self::assertNull(session('wizard.ocr'));
+        }
     }
 
     #[Test]
