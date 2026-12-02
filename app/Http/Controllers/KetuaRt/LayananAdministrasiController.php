@@ -8,6 +8,7 @@ use App\Enums\KategoriLog;
 use App\Enums\StatusLayanan;
 use App\Http\Controllers\Controller;
 use App\Models\DokumenLayanan;
+use App\Models\LayananAdministrasi;
 use App\Models\PengajuanLayanan;
 use App\Models\RiwayatPengajuanLayanan;
 use App\Services\Audit\AuditLogger;
@@ -56,6 +57,7 @@ class LayananAdministrasiController extends Controller
             'kataCari' => $kataCari,
             'statusFilter' => $statusFilter,
             'statusPilihan' => StatusLayanan::cases(),
+            'layananPilihan' => LayananAdministrasi::query()->where('aktif', true)->orderBy('nama')->get(['id_layanan', 'nama']),
         ]);
     }
 
