@@ -28,11 +28,13 @@ class RevisiPengajuan extends Model
         ];
     }
 
+    /** @return BelongsTo<PengajuanPendataan, $this> */
     public function pengajuan(): BelongsTo
     {
         return $this->belongsTo(PengajuanPendataan::class, 'id_pengajuan', 'id_pengajuan');
     }
 
+    /** @return BelongsTo<User, $this> */
     public function validator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_validator', 'id_user');

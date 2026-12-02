@@ -18,7 +18,10 @@ final class KartuKeluargaQuery
         private readonly SortingService $sorting,
     ) {}
 
-    /** @return array{total: Builder, filtered: Builder} */
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{total: Builder<KartuKeluarga>, filtered: Builder<KartuKeluarga>}
+     */
     public function queries(array $filters): array
     {
         $total = $this->base();
@@ -35,6 +38,7 @@ final class KartuKeluargaQuery
         )->orderBy('id_kk', 'desc')];
     }
 
+    /** @return Builder<KartuKeluarga> */
     private function base(): Builder
     {
         return KartuKeluarga::query()
@@ -43,6 +47,10 @@ final class KartuKeluargaQuery
             ->withCount('anggota');
     }
 
+    /**
+     * @param  Builder<KartuKeluarga>  $query
+     * @param  array<string, mixed>  $filters
+     */
     private function applyFilters(Builder $query, array $filters, string $term): void
     {
         $this->search->apply($query, $term, ['nomor_kk'], [

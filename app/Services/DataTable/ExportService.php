@@ -6,13 +6,18 @@ namespace App\Services\DataTable;
 
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 final class ExportService
 {
     /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
      * @param  list<string>  $headers
+     * @param  Closure(TModel): list<mixed>  $row
      */
     public function csv(Builder $query, array $headers, Closure $row, string $filename): StreamedResponse
     {

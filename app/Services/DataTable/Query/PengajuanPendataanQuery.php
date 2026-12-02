@@ -18,7 +18,10 @@ final class PengajuanPendataanQuery
         private readonly SortingService $sorting,
     ) {}
 
-    /** @return array{total: Builder, filtered: Builder} */
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{total: Builder<PengajuanPendataan>, filtered: Builder<PengajuanPendataan>}
+     */
     public function queries(array $filters): array
     {
         $total = $this->base($filters);
@@ -40,6 +43,10 @@ final class PengajuanPendataanQuery
         )];
     }
 
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return Builder<PengajuanPendataan>
+     */
     private function base(array $filters = []): Builder
     {
         return PengajuanPendataan::query()

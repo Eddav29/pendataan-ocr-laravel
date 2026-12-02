@@ -25,12 +25,19 @@ final class PendudukQuery
     ) {}
 
     /** @param array<string, mixed> $filters */
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return LengthAwarePaginator<int, Penduduk>
+     */
     public function paginate(array $filters): LengthAwarePaginator
     {
         return $this->pagination->paginate($this->build($filters), $filters['per_page'] ?? 10);
     }
 
-    /** @return array{total: Builder, filtered: Builder} */
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return array{total: Builder<Penduduk>, filtered: Builder<Penduduk>}
+     */
     public function queries(array $filters): array
     {
         $total = $this->base();
@@ -40,6 +47,10 @@ final class PendudukQuery
     }
 
     /** @param array<string, mixed> $filters */
+    /**
+     * @param  array<string, mixed>  $filters
+     * @return Builder<Penduduk>
+     */
     public function build(array $filters): Builder
     {
         $query = $this->base();
@@ -65,6 +76,7 @@ final class PendudukQuery
         )->orderBy('id_penduduk', 'desc');
     }
 
+    /** @return Builder<Penduduk> */
     private function base(): Builder
     {
         return Penduduk::query()

@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace App\Services\DataTable;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class SearchService
 {
     /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
      * @param  list<string>  $columns
      * @param  array<string, list<string>>  $relations
+     * @return Builder<TModel>
      */
     public function apply(Builder $query, ?string $term, array $columns, array $relations = []): Builder
     {

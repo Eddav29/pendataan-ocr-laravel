@@ -26,6 +26,7 @@ class LaporanRtService
             ->selectRaw("SUM(status_hunian = 'Tetap') as tetap")
             ->selectRaw("SUM(status_hunian = 'Kontrak') as kontrak")
             ->selectRaw("SUM(status_hunian = 'Kos') as kos")
+            ->toBase()
             ->first();
 
         $statusPendataan = PengajuanPendataan::query()
@@ -48,6 +49,7 @@ class LaporanRtService
             ->selectRaw('COUNT(*) as total')
             ->groupBy('periode')
             ->orderBy('periode')
+            ->toBase()
             ->get()
             ->map(fn ($row): array => ['periode' => (string) $row->periode, 'total' => (int) $row->total])
             ->all();

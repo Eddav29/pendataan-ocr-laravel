@@ -45,16 +45,19 @@ class DataUsulan extends Model
         ];
     }
 
+    /** @return BelongsTo<PengajuanPendataan, $this> */
     public function pengajuan(): BelongsTo
     {
         return $this->belongsTo(PengajuanPendataan::class, 'id_pengajuan', 'id_pengajuan');
     }
 
+    /** @return BelongsTo<KartuKeluarga, $this> */
     public function kkTujuan(): BelongsTo
     {
         return $this->belongsTo(KartuKeluarga::class, 'kk_tujuan', 'id_kk');
     }
 
+    /** @return BelongsTo<Wilayah, $this> */
     public function wilayahUsulan(): BelongsTo
     {
         return $this->belongsTo(Wilayah::class, 'wilayah_usulan', 'id_wilayah');

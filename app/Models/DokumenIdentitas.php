@@ -26,6 +26,7 @@ class DokumenIdentitas extends Model
         ];
     }
 
+    /** @return BelongsTo<PengajuanPendataan, $this> */
     public function pengajuan(): BelongsTo
     {
         return $this->belongsTo(PengajuanPendataan::class, 'id_pengajuan', 'id_pengajuan');

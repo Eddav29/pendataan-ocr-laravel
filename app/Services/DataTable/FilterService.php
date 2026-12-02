@@ -5,9 +5,16 @@ declare(strict_types=1);
 namespace App\Services\DataTable;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 final class FilterService
 {
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
     public function apply(Builder $query, string $column, mixed $value): Builder
     {
         if ($value === null || $value === '') {
@@ -17,6 +24,12 @@ final class FilterService
         return $query->where($column, $value);
     }
 
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     * @return Builder<TModel>
+     */
     public function applyDateRange(Builder $query, string $column, ?string $start, ?string $end): Builder
     {
         return $query

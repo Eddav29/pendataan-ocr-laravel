@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\RoleKk;
+use Database\Factories\KartuKeluargaFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -11,8 +12,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+/** @property-read Penduduk|null $kepalaKeluarga */
 class KartuKeluarga extends Model
 {
+    /** @use HasFactory<KartuKeluargaFactory> */
     use HasFactory, SoftDeletes;
 
     protected $table = 'kartu_keluarga';
@@ -23,22 +26,29 @@ class KartuKeluarga extends Model
 
     protected $fillable = ['nomor_kk', 'id_wilayah'];
 
+    /** @return BelongsTo<Wilayah, $this> */
     public function wilayah(): BelongsTo
     {
         return $this->belongsTo(Wilayah::class, 'id_wilayah', 'id_wilayah');
     }
 
+    /** @return HasMany<Penduduk, $this> */
     public function anggota(): HasMany
     {
         return $this->hasMany(Penduduk::class, 'id_kk', 'id_kk');
     }
 
+    /** @return HasOne<Penduduk, $this> */
     public function kepalaKeluarga(): HasOne
     {
         return $this->hasOne(Penduduk::class, 'id_kk', 'id_kk')
             ->where('role_kk', RoleKk::KepalaKeluarga);
     }
 
+    /**
+     * @param  Builder<KartuKeluarga>  $query
+     * @return Builder<KartuKeluarga>
+     */
     public function scopeCari(Builder $query, ?string $kataKunci): Builder
     {
         $kata = trim((string) $kataKunci);
