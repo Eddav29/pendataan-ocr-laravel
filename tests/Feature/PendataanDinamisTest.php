@@ -2,9 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Enums\JenisPengajuan;
 use App\Enums\StatusPengajuan;
 use App\Models\DataUsulan;
 use App\Models\PengajuanPendataan;
+use App\Models\User;
 use App\Models\Wilayah;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 
@@ -50,6 +52,87 @@ test('mahasiswa kos dapat mengirim KTM tanpa NIK dan tanpa KK', function () {
     expect($usulan->status_hunian->value)->toBe('Kos');
     expect($usulan->kategori_penghuni->value)->toBe('Mahasiswa');
     expect($usulan->kk_tujuan)->toBeNull();
+});
+
+test('pengajuan aktif menolak nomor SIM yang sama setelah normalisasi', function () {
+    $alamat = Wilayah::factory()->create();
+    $data = [
+        'id_wilayah' => $alamat->id_wilayah,
+        'status_hunian' => 'Kontrak',
+        'kategori_penghuni' => 'Pekerja',
+        'jenis_dokumen' => 'SIM',
+        'nomor_sim' => 'SIM-123 456',
+        'nama_lengkap' => 'Pekerja Pertama',
+        'tempat_lahir' => 'Malang',
+        'tanggal_lahir' => '1995-03-04',
+        'jenis_kelamin' => 'Laki-laki',
+        'status_perkawinan' => 'Kawin',
+        'email' => 'sim.pertama@example.test',
+        'password' => 'Password123!',
+        'password_confirmation' => 'Password123!',
+    ];
+
+    $this->withSession([
+        'pendataan_otomatis' => [
+            'id_wilayah' => $alamat->id_wilayah,
+            'status_hunian' => 'Kontrak',
+            'kategori_penghuni' => 'Pekerja',
+        ],
+    ])->post(route('pendataan-otomatis.kirim'), $data)->assertRedirect();
+
+    $data['nomor_sim'] = 'sim123456';
+    $data['email'] = 'sim.kedua@example.test';
+
+    $this->withSession([
+        'pendataan_otomatis' => [
+            'id_wilayah' => $alamat->id_wilayah,
+            'status_hunian' => 'Kontrak',
+            'kategori_penghuni' => 'Pekerja',
+        ],
+    ])->post(route('pendataan-otomatis.kirim'), $data)
+        ->assertSessionHasErrors('aturan');
+
+    expect(PengajuanPendataan::query()->count())->toBe(1);
+});
+
+test('nomor dokumen dari pengajuan ditolak dapat diajukan kembali', function () {
+    $alamat = Wilayah::factory()->create();
+    $user = User::factory()->create();
+    $pengajuan = PengajuanPendataan::create([
+        'jenis_pengajuan' => JenisPengajuan::PendataanAwal,
+        'status' => StatusPengajuan::Ditolak,
+        'tanggal_pengajuan' => now(),
+        'id_user' => $user->id_user,
+    ]);
+    DataUsulan::create([
+        'id_pengajuan' => $pengajuan->id_pengajuan,
+        'nim' => '2341760091',
+    ]);
+
+    $this->withSession([
+        'pendataan_otomatis' => [
+            'id_wilayah' => $alamat->id_wilayah,
+            'status_hunian' => 'Kos',
+            'kategori_penghuni' => 'Mahasiswa',
+        ],
+    ])->post(route('pendataan-otomatis.kirim'), [
+        'id_wilayah' => $alamat->id_wilayah,
+        'status_hunian' => 'Kos',
+        'kategori_penghuni' => 'Mahasiswa',
+        'jenis_dokumen' => 'KTM',
+        'nim' => '2341760091',
+        'nama_lengkap' => 'Mahasiswa Baru',
+        'tempat_lahir' => 'Malang',
+        'tanggal_lahir' => '2004-01-02',
+        'jenis_kelamin' => 'Perempuan',
+        'status_perkawinan' => 'Belum Kawin',
+        'kampus' => 'Polinema',
+        'email' => 'ktm.resubmit@example.test',
+        'password' => 'Password123!',
+        'password_confirmation' => 'Password123!',
+    ])->assertRedirect();
+
+    expect(PengajuanPendataan::query()->where('status', StatusPengajuan::Pending)->count())->toBe(1);
 });
 
 test('pekerja kontrak dapat menggunakan SIM tanpa NIK', function () {

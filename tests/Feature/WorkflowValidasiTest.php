@@ -151,6 +151,57 @@ test('kepala keluarga hanya dapat mengakses kk miliknya', function () {
         ->assertForbidden();
 });
 
+test('pengguna yang sudah terhubung ke penduduk tidak dapat mengirim pendataan diri', function () {
+    $alamat = Wilayah::factory()->create();
+    $penduduk = Penduduk::factory()->create(['id_wilayah' => $alamat->id_wilayah]);
+    $warga = User::factory()->create([
+        'role_user' => RoleUser::Warga,
+        'status_aktif' => StatusAkun::Aktif,
+        'id_penduduk' => $penduduk->id_penduduk,
+    ]);
+
+    $this->withSession(['wajib_ganti_kata_sandi' => false])
+        ->actingAs($warga)
+        ->post(route('pendataan.store'), [
+            'id_wilayah' => $alamat->id_wilayah,
+            'nama_lengkap' => 'Tidak Boleh',
+            'tempat_lahir' => 'Malang',
+            'tanggal_lahir' => '2000-01-01',
+            'jenis_kelamin' => 'Laki-laki',
+            'status_perkawinan' => 'Belum Kawin',
+            'status_hunian' => 'Kos',
+        ])
+        ->assertStatus(422);
+
+    expect(PengajuanPendataan::query()->count())->toBe(0);
+});
+
+test('warga tidak dapat memodifikasi KK melalui endpoint KetuaRT', function () {
+    $alamat = Wilayah::factory()->create();
+    $kk = KartuKeluarga::factory()->create(['id_wilayah' => $alamat->id_wilayah]);
+    $anggota = Penduduk::factory()->create([
+        'id_kk' => $kk->id_kk,
+        'id_wilayah' => $alamat->id_wilayah,
+    ]);
+    $warga = User::factory()->create([
+        'role_user' => RoleUser::Warga,
+        'status_aktif' => StatusAkun::Aktif,
+        'id_penduduk' => $anggota->id_penduduk,
+    ]);
+
+    foreach (['keluarkan', 'pindahkan', 'kepala'] as $aksi) {
+        $request = $this->withSession(['wajib_ganti_kata_sandi' => false])
+            ->actingAs($warga)
+            ->post(route('ketua-rt.kk.anggota.'.$aksi, [$kk->id_kk, $anggota->id_penduduk]), [
+                'id_kk_tujuan' => $kk->id_kk,
+            ]);
+
+        $request->assertForbidden();
+    }
+
+    expect($anggota->fresh()->id_kk)->toBe($kk->id_kk);
+});
+
 test('ketua rt dapat mengeluarkan anggota tanpa menghapus penduduk', function () {
     $alamat = Wilayah::factory()->create();
     $kk = KartuKeluarga::factory()->create(['id_wilayah' => $alamat->id_wilayah]);

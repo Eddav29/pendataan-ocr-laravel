@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\JenisDokumen;
 use App\Enums\JenisPengajuan;
 use App\Enums\KategoriLog;
 use App\Enums\RoleUser;
@@ -15,6 +16,7 @@ use App\Models\RevisiPengajuan;
 use App\Models\User;
 use App\Models\Wilayah;
 use App\Services\Audit\AuditLogger;
+use App\Services\Nik\DokumenIdentitasGuard;
 use App\Services\Nik\NikGuard;
 use App\Services\Notifikasi\NotifikasiService;
 use Illuminate\Database\QueryException;
@@ -46,8 +48,16 @@ class PendataanController extends Controller
         ]);
     }
 
-    public function store(Request $request, NotifikasiService $notifikasiService): RedirectResponse
-    {
+    public function store(
+        Request $request,
+        NikGuard $nikGuard,
+        DokumenIdentitasGuard $dokumenGuard,
+        NotifikasiService $notifikasiService,
+    ): RedirectResponse {
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+        abort_unless($user->id_penduduk === null, 422, 'Akun ini sudah terhubung dengan data penduduk.');
+
         $validated = $request->validate([
             'id_wilayah' => ['required', 'integer', 'exists:wilayah,id_wilayah'],
             'pilihan_kk' => ['nullable', 'required_if:status_hunian,Tetap', 'in:baru,existing'],
@@ -77,7 +87,7 @@ class PendataanController extends Controller
             'organisasi_perusahaan' => ['nullable', 'string', 'max:150'],
         ]);
 
-        $wilayah = Wilayah::query()->findOrFail($validated['id_wilayah']);
+        $wilayah = Wilayah::query()->whereKey($validated['id_wilayah'])->firstOrFail();
 
         if (($validated['pilihan_kk'] ?? null) === 'existing') {
             $kk = KartuKeluarga::query()
@@ -95,49 +105,92 @@ class PendataanController extends Controller
             $kkTarget = null;
         }
 
-        $pengajuan = DB::transaction(function () use ($validated, $wilayah, $jenis, $kkTarget) {
-            $pengajuan = PengajuanPendataan::create([
-                'jenis_pengajuan' => $jenis,
-                'status' => StatusPengajuan::Pending,
-                'tanggal_pengajuan' => now(),
-                'id_user' => auth()->id(),
-                'id_kk_target' => $kkTarget,
-                'nik_aktif' => in_array($jenis, [JenisPengajuan::PendataanAwal, JenisPengajuan::TambahAnggota], true)
-                    ? $validated['nik']
-                    : null,
-            ]);
+        $buatPengajuan = function () use ($validated, $wilayah, $jenis, $kkTarget): PengajuanPendataan {
+            return DB::transaction(function () use ($validated, $wilayah, $jenis, $kkTarget): PengajuanPendataan {
+                $pengajuan = PengajuanPendataan::create([
+                    'jenis_pengajuan' => $jenis,
+                    'status' => StatusPengajuan::Pending,
+                    'tanggal_pengajuan' => now(),
+                    'id_user' => auth()->id(),
+                    'id_kk_target' => $kkTarget,
+                    'nik_aktif' => in_array($jenis, [JenisPengajuan::PendataanAwal, JenisPengajuan::TambahAnggota], true)
+                        ? $validated['nik']
+                        : null,
+                ]);
 
-            DataUsulan::create([
-                'id_pengajuan' => $pengajuan->id_pengajuan,
-                'nik' => $validated['nik'],
-                'nama_lengkap_usulan' => $validated['nama_lengkap'],
-                'tempat_lahir_usulan' => $validated['tempat_lahir'],
-                'tanggal_lahir_usulan' => $validated['tanggal_lahir'],
-                'jenis_kelamin_usulan' => $validated['jenis_kelamin'],
-                'status_perkawinan_usulan' => $validated['status_perkawinan'],
-                'status_hunian' => $validated['status_hunian'],
-                'kampus_usulan' => $validated['kampus'] ?? null,
-                'keterangan_kamar_usulan' => $validated['keterangan_kamar'] ?? null,
-                'kk_tujuan' => $kkTarget,
-                'wilayah_usulan' => $wilayah->id_wilayah,
-                'role_kk_usulan' => $validated['role_kk'],
-                'nomor_kk_usulan' => $validated['nomor_kk'] ?? null,
-                'golongan_darah' => $validated['golongan_darah'] ?? null,
-                'kewarganegaraan' => $validated['kewarganegaraan'] ?? null,
-                'berlaku_sampai' => $validated['berlaku_sampai'] ?? null,
-                'nim' => $validated['nim'] ?? null,
-                'nomor_sim' => $validated['nomor_sim'] ?? null,
-                'jurusan' => $validated['jurusan'] ?? null,
-                'alamat_lengkap' => $validated['alamat_lengkap'] ?? null,
-                'alamat_kartu' => $validated['alamat_kartu'] ?? null,
-                'kategori_penghuni' => $validated['kategori_penghuni'] ?? null,
-                'program_studi' => $validated['program_studi'] ?? null,
-                'pekerjaan' => $validated['pekerjaan'] ?? null,
-                'organisasi_perusahaan' => $validated['organisasi_perusahaan'] ?? null,
-            ]);
+                DataUsulan::create([
+                    'id_pengajuan' => $pengajuan->id_pengajuan,
+                    'nik' => $validated['nik'],
+                    'nama_lengkap_usulan' => $validated['nama_lengkap'],
+                    'tempat_lahir_usulan' => $validated['tempat_lahir'],
+                    'tanggal_lahir_usulan' => $validated['tanggal_lahir'],
+                    'jenis_kelamin_usulan' => $validated['jenis_kelamin'],
+                    'status_perkawinan_usulan' => $validated['status_perkawinan'],
+                    'status_hunian' => $validated['status_hunian'],
+                    'kampus_usulan' => $validated['kampus'] ?? null,
+                    'keterangan_kamar_usulan' => $validated['keterangan_kamar'] ?? null,
+                    'kk_tujuan' => $kkTarget,
+                    'wilayah_usulan' => $wilayah->id_wilayah,
+                    'role_kk_usulan' => $validated['role_kk'],
+                    'nomor_kk_usulan' => $validated['nomor_kk'] ?? null,
+                    'golongan_darah' => $validated['golongan_darah'] ?? null,
+                    'kewarganegaraan' => $validated['kewarganegaraan'] ?? null,
+                    'berlaku_sampai' => $validated['berlaku_sampai'] ?? null,
+                    'nim' => $validated['nim'] ?? null,
+                    'nomor_sim' => $validated['nomor_sim'] ?? null,
+                    'jurusan' => $validated['jurusan'] ?? null,
+                    'alamat_lengkap' => $validated['alamat_lengkap'] ?? null,
+                    'alamat_kartu' => $validated['alamat_kartu'] ?? null,
+                    'kategori_penghuni' => $validated['kategori_penghuni'] ?? null,
+                    'program_studi' => $validated['program_studi'] ?? null,
+                    'pekerjaan' => $validated['pekerjaan'] ?? null,
+                    'organisasi_perusahaan' => $validated['organisasi_perusahaan'] ?? null,
+                ]);
 
-            return $pengajuan;
-        });
+                return $pengajuan;
+            });
+        };
+
+        $jenisDokumen = null;
+        $nomorDokumen = null;
+        if (is_string($validated['nik'] ?? null) && $validated['nik'] !== '') {
+            $jenisDokumen = JenisDokumen::KTP;
+            $nomorDokumen = $validated['nik'];
+        } elseif (is_string($validated['nomor_sim'] ?? null) && $validated['nomor_sim'] !== '') {
+            $jenisDokumen = JenisDokumen::SIM;
+            $nomorDokumen = $validated['nomor_sim'];
+        } elseif (is_string($validated['nim'] ?? null) && $validated['nim'] !== '') {
+            $jenisDokumen = JenisDokumen::KTM;
+            $nomorDokumen = $validated['nim'];
+        }
+
+        $simpanDenganGuard = function () use (
+            $jenisDokumen,
+            $nomorDokumen,
+            $nikGuard,
+            $dokumenGuard,
+            $buatPengajuan,
+        ): PengajuanPendataan {
+            if (! $jenisDokumen instanceof JenisDokumen) {
+                return $buatPengajuan();
+            }
+
+            if ($jenisDokumen === JenisDokumen::KTP) {
+                return $nikGuard->dengan($nomorDokumen, function () use ($nikGuard, $nomorDokumen, $buatPengajuan): PengajuanPendataan {
+                    $nikGuard->pastikanBelumAda($nomorDokumen);
+
+                    return $buatPengajuan();
+                });
+            }
+
+            return $dokumenGuard->dengan($jenisDokumen, $nomorDokumen, function () use ($dokumenGuard, $jenisDokumen, $nomorDokumen, $buatPengajuan): PengajuanPendataan {
+                $dokumenGuard->pastikanBelumAda($jenisDokumen, $nomorDokumen);
+
+                return $buatPengajuan();
+            });
+        };
+
+        $pengajuan = $simpanDenganGuard();
 
         $notifikasiService->kirim(
             $pengajuan->pembuat,

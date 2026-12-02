@@ -13,10 +13,10 @@ use App\Http\Controllers\Controller;
 use App\Models\DataUsulan;
 use App\Models\DokumenIdentitas;
 use App\Models\KartuKeluarga;
-use App\Models\Penduduk;
 use App\Models\PengajuanPendataan;
 use App\Models\User;
 use App\Models\Wilayah;
+use App\Services\Nik\DokumenIdentitasGuard;
 use App\Services\Nik\NikGuard;
 use App\Services\Notifikasi\NotifikasiService;
 use App\Services\Ocr\OcrService;
@@ -35,7 +35,7 @@ class PendataanOtomatisController extends Controller
     public function create(): View
     {
         $alamatDipilih = session('pendataan_otomatis.id_wilayah')
-            ? Wilayah::query()->find(session('pendataan_otomatis.id_wilayah'))
+            ? Wilayah::query()->whereKey(session('pendataan_otomatis.id_wilayah'))->first()
             : null;
 
         return view('publik.pendataan-otomatis', [
@@ -142,6 +142,7 @@ class PendataanOtomatisController extends Controller
     public function kirim(
         Request $request,
         NikGuard $nikGuard,
+        DokumenIdentitasGuard $dokumenGuard,
         NotifikasiService $notifikasiService,
         OcrService $ocrService,
     ): RedirectResponse {
@@ -270,25 +271,6 @@ class PendataanOtomatisController extends Controller
             $alamatKtp = $alamatKtpHasil ?? '';
         }
 
-        if (is_string($nomorDokumen) && trim($nomorDokumen) !== '') {
-            $duplikatDokumen = DokumenIdentitas::query()
-                ->where('jenis_dokumen', $jenisDokumen->value)
-                ->where('nomor_dokumen', trim($nomorDokumen))
-                ->exists();
-            if ($duplikatDokumen) {
-                return back()->withErrors(['nomor_dokumen' => 'Nomor dokumen sudah digunakan dalam pengajuan atau pendataan.']);
-            }
-
-            $duplikatPenduduk = match ($jenisDokumen) {
-                JenisDokumen::SIM => Penduduk::query()->where('nomor_sim', trim($nomorDokumen))->exists(),
-                JenisDokumen::KTM => Penduduk::query()->where('nim', trim($nomorDokumen))->exists(),
-                JenisDokumen::KTP => false,
-            };
-            if ($duplikatPenduduk) {
-                return back()->withErrors(['nomor_dokumen' => 'Nomor dokumen sudah terdaftar sebagai penduduk.']);
-            }
-        }
-
         $buatPengajuan = function (?string $nik) use (
             $validated,
             $jenis,
@@ -407,9 +389,32 @@ class PendataanOtomatisController extends Controller
         $nik = isset($validated['nik']) && is_string($validated['nik']) && $validated['nik'] !== ''
             ? $validated['nik']
             : null;
+        $buatDenganIdentitas = function (?string $nikTernormalisasi) use (
+            $jenisDokumen,
+            $nomorDokumen,
+            $dokumenGuard,
+            $buatPengajuan,
+        ): array {
+            if ($jenisDokumen === JenisDokumen::KTP || ! is_string($nomorDokumen) || trim($nomorDokumen) === '') {
+                return $buatPengajuan($nikTernormalisasi);
+            }
+
+            return $dokumenGuard->dengan($jenisDokumen, $nomorDokumen, function () use (
+                $dokumenGuard,
+                $jenisDokumen,
+                $nomorDokumen,
+                $buatPengajuan,
+                $nikTernormalisasi,
+            ): array {
+                $dokumenGuard->pastikanBelumAda($jenisDokumen, $nomorDokumen);
+
+                return $buatPengajuan($nikTernormalisasi);
+            });
+        };
+
         $hasil = $nik
-            ? $nikGuard->dengan($nik, fn (string $nikTernormalisasi): array => $buatPengajuan($nikTernormalisasi))
-            : $buatPengajuan(null);
+            ? $nikGuard->dengan($nik, fn (string $nikTernormalisasi): array => $buatDenganIdentitas($nikTernormalisasi))
+            : $buatDenganIdentitas(null);
 
         $request->session()->forget('pendataan_otomatis');
         $request->session()->flash('token_pelacakan', $hasil['access_token']);

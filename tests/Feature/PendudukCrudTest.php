@@ -36,6 +36,37 @@ it('ketua rt dapat menambah penduduk dengan KK dari wilayah yang sama', function
     $this->assertDatabaseHas('penduduk', ['nik' => '9900000000000001', 'id_kk' => $kk->id_kk]);
 });
 
+it('menolak edit penduduk yang membuat kepala keluarga kedua', function () {
+    $wilayah = Wilayah::factory()->create();
+    $kk = KartuKeluarga::factory()->create(['id_wilayah' => $wilayah->id_wilayah]);
+    Penduduk::factory()->kepalaKeluarga()->create([
+        'id_kk' => $kk->id_kk,
+        'id_wilayah' => $wilayah->id_wilayah,
+    ]);
+    $anggota = Penduduk::factory()->create([
+        'id_kk' => $kk->id_kk,
+        'id_wilayah' => $wilayah->id_wilayah,
+        'role_kk' => 'Anggota',
+    ]);
+
+    $this->actingAs(ketuaRtUntukCrud())
+        ->put(route('ketua-rt.penduduk.update', $anggota), [
+            'nik' => $anggota->nik,
+            'nama_lengkap' => $anggota->nama_lengkap,
+            'tempat_lahir' => $anggota->tempat_lahir,
+            'tanggal_lahir' => $anggota->tanggal_lahir->format('Y-m-d'),
+            'jenis_kelamin' => $anggota->jenis_kelamin->value,
+            'status_perkawinan' => $anggota->status_perkawinan->value,
+            'status_hunian' => 'Tetap',
+            'id_wilayah' => $wilayah->id_wilayah,
+            'id_kk' => $kk->id_kk,
+            'role_kk' => 'KepalaKeluarga',
+        ])
+        ->assertSessionHasErrors('role_kk');
+
+    expect($anggota->fresh()->role_kk->value)->toBe('Anggota');
+});
+
 it('menolak NIK duplikat pada tambah penduduk', function () {
     $penduduk = Penduduk::factory()->create(['nik' => '9900000000000002']);
 

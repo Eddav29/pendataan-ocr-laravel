@@ -47,6 +47,13 @@ final class PendudukManagementService
                 'status_hunian' => $data['status_hunian'] ?? $penduduk->status_hunian?->value,
             ]);
 
+            if (($data['role_kk'] ?? null) === 'KepalaKeluarga' && $penduduk->role_kk?->value !== 'KepalaKeluarga') {
+                $this->ensureHeadAvailable([
+                    'id_kk' => $penduduk->id_kk,
+                    'role_kk' => 'KepalaKeluarga',
+                ], $penduduk->id_penduduk);
+            }
+
             $penduduk->update($this->attributes($data, false));
 
             return $penduduk->refresh();
@@ -82,22 +89,29 @@ final class PendudukManagementService
             return;
         }
 
-        $kk = KartuKeluarga::query()->find($data['id_kk'] ?? null);
+        $kk = KartuKeluarga::query()->whereKey($data['id_kk'] ?? null)->first();
         if ($kk === null || (int) $kk->id_wilayah !== (int) ($data['id_wilayah'] ?? 0)) {
             throw ValidationException::withMessages(['id_kk' => 'KK harus berasal dari wilayah penduduk yang dipilih.']);
         }
     }
 
     /** @param array<string, mixed> $data */
-    private function ensureHeadAvailable(array $data): void
+    private function ensureHeadAvailable(array $data, ?int $kecualikanId = null): void
     {
-        if (($data['role_kk'] ?? null) !== 'KepalaKeluarga') {
+        if (($data['role_kk'] ?? null) !== 'KepalaKeluarga' || empty($data['id_kk'])) {
             return;
         }
+
+        KartuKeluarga::query()
+            ->whereKey($data['id_kk'])
+            ->lockForUpdate()
+            ->firstOrFail();
 
         $exists = Penduduk::query()
             ->where('id_kk', $data['id_kk'])
             ->where('role_kk', 'KepalaKeluarga')
+            ->when($kecualikanId !== null, fn ($query) => $query->whereKeyNot($kecualikanId))
+            ->lockForUpdate()
             ->exists();
         if ($exists) {
             throw ValidationException::withMessages(['role_kk' => 'KK tersebut sudah memiliki kepala keluarga.']);
@@ -105,6 +119,10 @@ final class PendudukManagementService
     }
 
     /** @param array<string, mixed> $data */
+    /**
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
     private function attributes(array $data, bool $includeIdentity = true): array
     {
         $fields = [

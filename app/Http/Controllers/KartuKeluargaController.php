@@ -184,8 +184,11 @@ class KartuKeluargaController extends Controller
         abort_unless((int) $penduduk->id_kk === (int) $kartuKeluarga->id_kk, 404);
         abort_unless($penduduk->role_kk !== RoleKk::KepalaKeluarga, 422);
 
-        DB::transaction(function () use ($penduduk): void {
+        DB::transaction(function () use ($kartuKeluarga, $penduduk): void {
+            KartuKeluarga::query()->whereKey($kartuKeluarga->id_kk)->lockForUpdate()->firstOrFail();
             $pendudukTerkunci = Penduduk::query()->whereKey($penduduk->id_penduduk)->lockForUpdate()->firstOrFail();
+            abort_unless((int) $pendudukTerkunci->id_kk === (int) $kartuKeluarga->id_kk, 404);
+            abort_unless($pendudukTerkunci->role_kk !== RoleKk::KepalaKeluarga, 422);
             $pendudukTerkunci->update([
                 'id_kk' => null,
                 'role_kk' => null,
@@ -209,8 +212,12 @@ class KartuKeluargaController extends Controller
         abort_unless((int) $penduduk->id_kk === (int) $kartuKeluarga->id_kk, 404);
         abort_unless($penduduk->role_kk !== RoleKk::KepalaKeluarga, 422);
 
-        DB::transaction(function () use ($penduduk, $kkTujuan): void {
+        DB::transaction(function () use ($kartuKeluarga, $penduduk, $kkTujuan): void {
+            KartuKeluarga::query()->whereKey($kartuKeluarga->id_kk)->lockForUpdate()->firstOrFail();
+            KartuKeluarga::query()->whereKey($kkTujuan->id_kk)->lockForUpdate()->firstOrFail();
             $pendudukTerkunci = Penduduk::query()->whereKey($penduduk->id_penduduk)->lockForUpdate()->firstOrFail();
+            abort_unless((int) $pendudukTerkunci->id_kk === (int) $kartuKeluarga->id_kk, 404);
+            abort_unless($pendudukTerkunci->role_kk !== RoleKk::KepalaKeluarga, 422);
             $pendudukTerkunci->update([
                 'id_kk' => $kkTujuan->id_kk,
                 'id_wilayah' => $kkTujuan->id_wilayah,
@@ -230,6 +237,11 @@ class KartuKeluargaController extends Controller
         abort_unless($penduduk->role_kk !== RoleKk::KepalaKeluarga, 422);
 
         DB::transaction(function () use ($kartuKeluarga, $penduduk): void {
+            KartuKeluarga::query()
+                ->whereKey($kartuKeluarga->id_kk)
+                ->lockForUpdate()
+                ->firstOrFail();
+
             Penduduk::query()
                 ->where('id_kk', $kartuKeluarga->id_kk)
                 ->lockForUpdate()
@@ -250,8 +262,6 @@ class KartuKeluargaController extends Controller
         if ($user->role_user->value === 'KetuaRT') {
             return;
         }
-
-        abort_unless($user->role_user->value === 'Warga', 403);
 
         $user->loadMissing('penduduk');
         abort_unless(
