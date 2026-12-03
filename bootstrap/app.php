@@ -7,6 +7,7 @@ use App\Exceptions\OcrGagalException;
 use App\Exceptions\SistemSibukException;
 use App\Http\Middleware\AkunAktif;
 use App\Http\Middleware\Peran;
+use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SesiKoreksi;
 use App\Http\Middleware\WajibGantiKataSandi;
 use App\Models\User;
@@ -26,6 +27,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([__DIR__.'/../app/Console/Commands'])
     ->withMiddleware(function (Middleware $middleware): void {
+        $middleware->append(SecurityHeaders::class);
         $middleware->alias([
             'peran' => Peran::class,
             'akun.aktif' => AkunAktif::class,

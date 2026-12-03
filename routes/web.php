@@ -34,7 +34,9 @@ Route::controller(PendataanOtomatisController::class)->prefix('pendataan-otomati
     Route::post('/pilih-kategori', 'pilihKategori')->name('pendataan-otomatis.pilih-kategori');
     Route::post('/pilih-kk', 'pilihKk')->name('pendataan-otomatis.pilih-kk');
     Route::post('/konfirmasi-kk', 'konfirmasiKk')->name('pendataan-otomatis.konfirmasi-kk');
-    Route::post('/kirim', 'kirim')->name('pendataan-otomatis.kirim');
+    Route::post('/kirim', 'kirim')
+        ->middleware('throttle:pendataan-publik')
+        ->name('pendataan-otomatis.kirim');
 });
 
 Route::controller(PelacakanPengajuanController::class)->prefix('lacak')->group(function (): void {

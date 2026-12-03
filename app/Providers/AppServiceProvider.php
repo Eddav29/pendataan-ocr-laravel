@@ -65,6 +65,11 @@ class AppServiceProvider extends ServiceProvider
             static fn (Request $request): Limit => Limit::perMinutes(10, 10)
                 ->by((string) $request->ip()),
         );
+        RateLimiter::for(
+            'pendataan-publik',
+            static fn (Request $request): Limit => Limit::perMinutes(15, 5)
+                ->by((string) $request->ip()),
+        );
 
         if (class_exists(Scramble::class)) {
             Scramble::configure()
