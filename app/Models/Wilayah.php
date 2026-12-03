@@ -25,10 +25,4 @@ class Wilayah extends Model
     {
         return $this->hasMany(KartuKeluarga::class, 'id_wilayah', 'id_wilayah');
     }
-
-    /** @return HasMany<Penduduk, $this> */
-    public function penduduk(): HasMany
-    {
-        return $this->hasMany(Penduduk::class, 'id_wilayah', 'id_wilayah');
-    }
 }

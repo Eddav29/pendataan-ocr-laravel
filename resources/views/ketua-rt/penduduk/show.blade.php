@@ -36,7 +36,7 @@
                     <div><dt class="text-[#64748B]">Status hunian</dt><dd class="font-semibold">{{ $penduduk->status_hunian?->value }}</dd></div>
                     <div><dt class="text-[#64748B]">Status dalam KK</dt><dd class="font-semibold">{{ $penduduk->role_kk?->value === 'KepalaKeluarga' ? 'Kepala Keluarga' : ($penduduk->role_kk?->value ?: '—') }}</dd></div>
                     <div><dt class="text-[#64748B]">Nomor KK</dt><dd class="font-mono font-semibold">{{ $penduduk->kartuKeluarga?->nomor_kk ? substr($penduduk->kartuKeluarga->nomor_kk, 0, 4).str_repeat('*', max(0, strlen($penduduk->kartuKeluarga->nomor_kk) - 4)) : '—' }}</dd></div>
-                    <div><dt class="text-[#64748B]">Wilayah</dt><dd class="font-semibold">{{ $penduduk->wilayah ? $penduduk->wilayah->nama_jalan.' No. '.$penduduk->wilayah->nomor_rumah : '—' }}</dd></div>
+                    <div><dt class="text-[#64748B]">Wilayah</dt><dd class="font-semibold">{{ $penduduk->kartuKeluarga?->wilayah ? $penduduk->kartuKeluarga->wilayah->nama_jalan.' No. '.$penduduk->kartuKeluarga->wilayah->nomor_rumah : '—' }}</dd></div>
                     <div><dt class="text-[#64748B]">Alamat lengkap</dt><dd class="whitespace-pre-line font-semibold">{{ $penduduk->alamat_lengkap ?: '—' }}</dd></div>
                 </dl>
             </section>

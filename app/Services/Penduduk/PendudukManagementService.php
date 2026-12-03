@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Penduduk;
 
-use App\Models\DataUsulan;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
-use App\Models\PengajuanPendataan;
-use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -33,17 +30,8 @@ final class PendudukManagementService
                 throw ValidationException::withMessages(['nik' => 'NIK tidak dapat diubah setelah data penduduk dibuat.']);
             }
 
-            if (isset($data['id_wilayah']) && $penduduk->id_kk !== null && (int) $data['id_wilayah'] !== (int) $penduduk->kartuKeluarga?->id_wilayah) {
-                throw ValidationException::withMessages(['id_wilayah' => 'Wilayah penduduk yang masih berada dalam KK tidak dapat diubah.']);
-            }
-
-            if (($data['status_hunian'] ?? null) !== null && $data['status_hunian'] !== 'Tetap' && $penduduk->id_kk !== null) {
-                throw ValidationException::withMessages(['status_hunian' => 'Keluarkan penduduk dari KK terlebih dahulu melalui pengelolaan KK.']);
-            }
-
             $this->validateKk([
                 'id_kk' => $penduduk->id_kk,
-                'id_wilayah' => $data['id_wilayah'] ?? $penduduk->id_wilayah,
                 'status_hunian' => $data['status_hunian'] ?? $penduduk->status_hunian?->value,
             ]);
 
@@ -62,36 +50,15 @@ final class PendudukManagementService
 
     public function delete(Penduduk $penduduk): void
     {
-        DB::transaction(function () use ($penduduk): void {
-            $penduduk = Penduduk::query()->whereKey($penduduk->id_penduduk)->lockForUpdate()->firstOrFail();
-
-            if ($penduduk->id_kk !== null) {
-                throw ValidationException::withMessages(['penduduk' => 'Penduduk yang masih berada dalam KK tidak dapat dihapus.']);
-            }
-            if (User::query()->where('id_penduduk', $penduduk->id_penduduk)->exists()) {
-                throw ValidationException::withMessages(['penduduk' => 'Penduduk yang terhubung ke akun pengguna tidak dapat dihapus.']);
-            }
-            if (PengajuanPendataan::query()->where('id_penduduk_target', $penduduk->id_penduduk)->exists()) {
-                throw ValidationException::withMessages(['penduduk' => 'Penduduk yang memiliki riwayat pengajuan tidak dapat dihapus.']);
-            }
-            if (DataUsulan::query()->where('nik', $penduduk->nik)->exists()) {
-                throw ValidationException::withMessages(['penduduk' => 'Penduduk yang memiliki data usulan historis tidak dapat dihapus.']);
-            }
-
-            $penduduk->delete();
-        });
+        throw ValidationException::withMessages(['penduduk' => 'Penduduk yang masih terhubung ke KK tidak dapat dihapus.']);
     }
 
     /** @param array<string, mixed> $data */
     private function validateKk(array $data): void
     {
-        if (($data['status_hunian'] ?? null) !== 'Tetap') {
-            return;
-        }
-
         $kk = KartuKeluarga::query()->whereKey($data['id_kk'] ?? null)->first();
-        if ($kk === null || (int) $kk->id_wilayah !== (int) ($data['id_wilayah'] ?? 0)) {
-            throw ValidationException::withMessages(['id_kk' => 'KK harus berasal dari wilayah penduduk yang dipilih.']);
+        if ($kk === null) {
+            throw ValidationException::withMessages(['id_kk' => 'Penduduk harus terhubung ke KK yang valid.']);
         }
     }
 
@@ -132,7 +99,7 @@ final class PendudukManagementService
             'program_studi', 'pekerjaan', 'organisasi_perusahaan', 'kampus', 'keterangan_kamar',
         ];
         if ($includeIdentity) {
-            $fields = array_merge(['nik', 'id_kk', 'id_wilayah', 'role_kk'], $fields);
+            $fields = array_merge(['nik', 'id_kk', 'role_kk'], $fields);
         }
 
         return array_filter(

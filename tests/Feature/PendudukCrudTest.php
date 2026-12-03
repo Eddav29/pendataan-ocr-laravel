@@ -41,11 +41,9 @@ it('menolak edit penduduk yang membuat kepala keluarga kedua', function () {
     $kk = KartuKeluarga::factory()->create(['id_wilayah' => $wilayah->id_wilayah]);
     Penduduk::factory()->kepalaKeluarga()->create([
         'id_kk' => $kk->id_kk,
-        'id_wilayah' => $wilayah->id_wilayah,
     ]);
     $anggota = Penduduk::factory()->create([
         'id_kk' => $kk->id_kk,
-        'id_wilayah' => $wilayah->id_wilayah,
         'role_kk' => 'Anggota',
     ]);
 
@@ -105,7 +103,8 @@ it('ketua rt dapat mengedit field penduduk tanpa mengubah NIK', function () {
         'jenis_kelamin' => $penduduk->jenis_kelamin->value,
         'status_perkawinan' => $penduduk->status_perkawinan->value,
         'status_hunian' => 'Kos',
-        'id_wilayah' => $penduduk->id_wilayah,
+        'id_kk' => $penduduk->id_kk,
+        'role_kk' => $penduduk->role_kk->value,
         'golongan_darah' => 'A',
     ]);
 
@@ -113,14 +112,14 @@ it('ketua rt dapat mengedit field penduduk tanpa mengubah NIK', function () {
     $this->assertDatabaseHas('penduduk', ['id_penduduk' => $penduduk->id_penduduk, 'nik' => '9900000000000004', 'nama_lengkap' => 'Nama Sintetis Diperbarui']);
 });
 
-it('menghapus penduduk hanya jika tidak memiliki dependensi', function () {
+it('menolak penghapusan penduduk yang masih wajib memiliki KK', function () {
     $penduduk = Penduduk::factory()->kontrakKos()->create(['nik' => '9900000000000005']);
 
     $this->actingAs(ketuaRtUntukCrud())
         ->delete(route('ketua-rt.penduduk.destroy', $penduduk))
-        ->assertRedirect(route('ketua-rt.dashboard', ['bagian' => 'penduduk']));
+        ->assertSessionHasErrors('penduduk');
 
-    expect(Penduduk::withTrashed()->find($penduduk->id_penduduk)?->trashed())->toBeTrue();
+    expect(Penduduk::find($penduduk->id_penduduk))->not->toBeNull();
 });
 
 it('menolak penghapusan penduduk yang masih berada dalam KK', function () {

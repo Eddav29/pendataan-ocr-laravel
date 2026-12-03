@@ -134,7 +134,6 @@ test('kepala keluarga hanya dapat mengakses kk miliknya', function () {
     $kkLain = KartuKeluarga::factory()->create(['id_wilayah' => $alamat->id_wilayah]);
     $kepala = Penduduk::factory()->kepalaKeluarga()->create([
         'id_kk' => $kkSendiri->id_kk,
-        'id_wilayah' => $alamat->id_wilayah,
     ]);
     $user = User::factory()->create([
         'role_user' => RoleUser::Warga,
@@ -153,7 +152,7 @@ test('kepala keluarga hanya dapat mengakses kk miliknya', function () {
 
 test('pengguna yang sudah terhubung ke penduduk tidak dapat mengirim pendataan diri', function () {
     $alamat = Wilayah::factory()->create();
-    $penduduk = Penduduk::factory()->create(['id_wilayah' => $alamat->id_wilayah]);
+    $penduduk = Penduduk::factory()->create();
     $warga = User::factory()->create([
         'role_user' => RoleUser::Warga,
         'status_aktif' => StatusAkun::Aktif,
@@ -181,7 +180,6 @@ test('warga tidak dapat memodifikasi KK melalui endpoint KetuaRT', function () {
     $kk = KartuKeluarga::factory()->create(['id_wilayah' => $alamat->id_wilayah]);
     $anggota = Penduduk::factory()->create([
         'id_kk' => $kk->id_kk,
-        'id_wilayah' => $alamat->id_wilayah,
     ]);
     $warga = User::factory()->create([
         'role_user' => RoleUser::Warga,
@@ -202,22 +200,49 @@ test('warga tidak dapat memodifikasi KK melalui endpoint KetuaRT', function () {
     expect($anggota->fresh()->id_kk)->toBe($kk->id_kk);
 });
 
-test('ketua rt dapat mengeluarkan anggota tanpa menghapus penduduk', function () {
+test('ketua rt dapat memindahkan anggota ke KK baru tanpa menghapus penduduk', function () {
     $alamat = Wilayah::factory()->create();
     $kk = KartuKeluarga::factory()->create(['id_wilayah' => $alamat->id_wilayah]);
     $anggota = Penduduk::factory()->create([
         'id_kk' => $kk->id_kk,
-        'id_wilayah' => $alamat->id_wilayah,
     ]);
     $ketua = User::factory()->ketuaRt()->create(['status_aktif' => StatusAkun::Aktif]);
 
     $this->actingAs($ketua)
-        ->post(route('ketua-rt.kk.anggota.keluarkan', [$kk->id_kk, $anggota->id_penduduk]))
+        ->post(route('ketua-rt.kk.anggota.keluarkan', [$kk->id_kk, $anggota->id_penduduk]), [
+            'id_kk_tujuan' => 'baru',
+            'nomor_kk_baru' => '9900000000000099',
+        ])
         ->assertRedirect();
 
     $anggota->refresh();
-    expect($anggota->id_kk)->toBeNull();
-    expect(Penduduk::withTrashed()->whereKey($anggota->id_penduduk)->exists())->toBeTrue();
+    $kkBaru = KartuKeluarga::query()->where('nomor_kk', '9900000000000099')->first();
+
+    expect($kkBaru)->not->toBeNull()
+        ->and($kkBaru->id_wilayah)->toBe($alamat->id_wilayah)
+        ->and($anggota->id_kk)->toBe($kkBaru->id_kk)
+        ->and($anggota->role_kk)->toBe(RoleKk::Anggota)
+        ->and(Penduduk::withTrashed()->whereKey($anggota->id_penduduk)->exists())->toBeTrue();
+});
+
+test('gagal memindahkan kepala keluarga membatalkan pembuatan KK baru', function () {
+    $alamat = Wilayah::factory()->create();
+    $kk = KartuKeluarga::factory()->create(['id_wilayah' => $alamat->id_wilayah]);
+    $kepala = Penduduk::factory()->kepalaKeluarga()->create([
+        'id_kk' => $kk->id_kk,
+    ]);
+    $ketua = User::factory()->ketuaRt()->create(['status_aktif' => StatusAkun::Aktif]);
+
+    $this->actingAs($ketua)
+        ->post(route('ketua-rt.kk.anggota.pindahkan', [$kk->id_kk, $kepala->id_penduduk]), [
+            'id_kk_tujuan' => 'baru',
+            'nomor_kk_baru' => '9900000000000088',
+        ])
+        ->assertStatus(422);
+
+    expect(KartuKeluarga::query()->where('nomor_kk', '9900000000000088')->exists())->toBeFalse()
+        ->and($kepala->fresh()->id_kk)->toBe($kk->id_kk)
+        ->and($kepala->fresh()->role_kk)->toBe(RoleKk::KepalaKeluarga);
 });
 
 test('kepala keluarga tidak dapat dikeluarkan atau dipindahkan tanpa pergantian', function () {
@@ -226,14 +251,13 @@ test('kepala keluarga tidak dapat dikeluarkan atau dipindahkan tanpa pergantian'
     $kkTujuan = KartuKeluarga::factory()->create(['id_wilayah' => $alamat->id_wilayah]);
     $kepala = Penduduk::factory()->kepalaKeluarga()->create([
         'id_kk' => $kk->id_kk,
-        'id_wilayah' => $alamat->id_wilayah,
     ]);
     $ketua = User::factory()->ketuaRt()->create(['status_aktif' => StatusAkun::Aktif]);
 
     $this->withSession(['wajib_ganti_kata_sandi' => false])
         ->actingAs($ketua)
         ->post(route('ketua-rt.kk.anggota.keluarkan', [$kk->id_kk, $kepala->id_penduduk]))
-        ->assertStatus(422);
+        ->assertSessionHasErrors('id_kk_tujuan');
 
     $this->withSession(['wajib_ganti_kata_sandi' => false])
         ->actingAs($ketua)
@@ -251,7 +275,6 @@ test('kepala keluarga dapat mengajukan anggota baru tanpa membuat penduduk langs
     $kk = KartuKeluarga::factory()->create(['id_wilayah' => $alamat->id_wilayah]);
     $kepala = Penduduk::factory()->kepalaKeluarga()->create([
         'id_kk' => $kk->id_kk,
-        'id_wilayah' => $alamat->id_wilayah,
     ]);
     $user = User::factory()->create([
         'role_user' => RoleUser::Warga,

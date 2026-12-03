@@ -278,7 +278,6 @@ class PendataanController extends Controller
                     'kampus' => $usulan->kampus_usulan,
                     'keterangan_kamar' => $usulan->keterangan_kamar_usulan,
                     'id_kk' => $idKK,
-                    'id_wilayah' => $usulan->wilayah_usulan,
                     'golongan_darah' => $usulan->golongan_darah,
                     'kewarganegaraan' => $usulan->kewarganegaraan,
                     'berlaku_sampai' => $usulan->berlaku_sampai,

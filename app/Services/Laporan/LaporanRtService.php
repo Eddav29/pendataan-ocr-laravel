@@ -55,17 +55,15 @@ class LaporanRtService
             ->all();
 
         $wilayah = Wilayah::query()
-            ->withCount([
-                'penduduk',
-                'kartuKeluarga',
-            ])
+            ->withCount('kartuKeluarga')
+            ->with(['kartuKeluarga' => static fn ($query) => $query->withCount('anggota')])
             ->orderBy('rt')
             ->orderBy('rw')
             ->orderBy('nama_jalan')
             ->get()
             ->map(fn (Wilayah $row): array => [
                 'nama' => trim($row->nama_jalan.' No. '.$row->nomor_rumah.($row->blok ? ' Blok '.$row->blok : '').' RT '.$row->rt.'/RW '.$row->rw),
-                'penduduk' => (int) $row->penduduk_count,
+                'penduduk' => (int) $row->kartuKeluarga->sum('anggota_count'),
                 'kk' => (int) $row->kartu_keluarga_count,
             ])
             ->all();

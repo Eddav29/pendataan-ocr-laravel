@@ -37,9 +37,8 @@ class PendudukManageRequest extends FormRequest
             'jenis_kelamin' => ['required', Rule::enum(JenisKelamin::class)],
             'status_perkawinan' => ['required', Rule::enum(StatusPerkawinan::class)],
             'status_hunian' => ['required', Rule::enum(StatusHunian::class)],
-            'id_wilayah' => ['required', 'integer', 'exists:wilayah,id_wilayah'],
-            'id_kk' => ['nullable', 'integer', 'exists:kartu_keluarga,id_kk'],
-            'role_kk' => ['nullable', Rule::enum(RoleKk::class)],
+            'id_kk' => ['required', 'integer', 'exists:kartu_keluarga,id_kk'],
+            'role_kk' => ['required', Rule::enum(RoleKk::class)],
             'golongan_darah' => ['nullable', 'in:A,B,AB,O,-'],
             'kewarganegaraan' => ['nullable', 'in:WNI,WNA'],
             'berlaku_sampai' => ['nullable', 'date'],
@@ -65,12 +64,8 @@ class PendudukManageRequest extends FormRequest
             $idKk = $this->input('id_kk');
             $role = $this->input('role_kk');
 
-            if ($status === StatusHunian::Tetap->value && ($idKk === null || $idKk === '' || $role === null || $role === '')) {
-                $validator->errors()->add('id_kk', 'Penduduk tetap harus terhubung ke KK dan memiliki peran KK.');
-            }
-
-            if ($status !== StatusHunian::Tetap->value && (($idKk !== null && $idKk !== '') || ($role !== null && $role !== ''))) {
-                $validator->errors()->add('id_kk', 'Penduduk kontrak atau kos tidak boleh terhubung ke KK.');
+            if ($idKk === null || $idKk === '' || $role === null || $role === '') {
+                $validator->errors()->add('id_kk', 'Setiap penduduk harus terhubung ke KK dan memiliki peran KK.');
             }
         });
     }

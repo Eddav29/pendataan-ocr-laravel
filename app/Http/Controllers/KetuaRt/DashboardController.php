@@ -205,7 +205,6 @@ class DashboardController extends Controller
     {
         return view('ketua-rt.penduduk.form', [
             'penduduk' => null,
-            'daftarWilayah' => Wilayah::query()->orderBy('nama_jalan')->orderBy('nomor_rumah')->get(),
             'daftarKk' => KartuKeluarga::query()->with('wilayah:id_wilayah,nama_jalan,nomor_rumah,blok')->orderBy('nomor_kk')->get(),
         ]);
     }
@@ -220,18 +219,17 @@ class DashboardController extends Controller
 
     public function showPenduduk(Penduduk $penduduk): View
     {
-        $penduduk->load(['wilayah', 'kartuKeluarga.wilayah', 'user']);
+        $penduduk->load(['kartuKeluarga.wilayah', 'user']);
 
         return view('ketua-rt.penduduk.show', ['penduduk' => $penduduk]);
     }
 
     public function editPenduduk(Penduduk $penduduk): View
     {
-        $penduduk->load(['wilayah', 'kartuKeluarga']);
+        $penduduk->load(['kartuKeluarga']);
 
         return view('ketua-rt.penduduk.form', [
             'penduduk' => $penduduk,
-            'daftarWilayah' => Wilayah::query()->orderBy('nama_jalan')->orderBy('nomor_rumah')->get(),
             'daftarKk' => KartuKeluarga::query()->with('wilayah:id_wilayah,nama_jalan,nomor_rumah,blok')->orderBy('nomor_kk')->get(),
         ]);
     }

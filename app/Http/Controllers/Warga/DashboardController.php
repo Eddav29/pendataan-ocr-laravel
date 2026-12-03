@@ -24,7 +24,6 @@ class DashboardController extends Controller
         $bagian = in_array($bagianInput, $bagianDiizinkan, true) ? $bagianInput : 'ringkasan';
 
         $user->load([
-            'penduduk.wilayah',
             'penduduk.kartuKeluarga.wilayah',
             'penduduk.kartuKeluarga.anggota' => function ($query): void {
                 $query->select([

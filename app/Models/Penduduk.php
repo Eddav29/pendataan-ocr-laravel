@@ -24,8 +24,7 @@ use Illuminate\Support\Carbon;
  * @property StatusPerkawinan|null $status_perkawinan
  * @property StatusHunian|null $status_hunian
  * @property RoleKk|null $role_kk
- * @property int|null $id_kk
- * @property int|null $id_wilayah
+ * @property int $id_kk
  * @property Carbon|null $berlaku_sampai
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -44,7 +43,7 @@ class Penduduk extends Model
     protected $fillable = [
         'nik', 'nama_lengkap', 'tempat_lahir', 'tanggal_lahir', 'jenis_kelamin',
         'status_perkawinan', 'status_hunian', 'role_kk', 'kampus',
-        'keterangan_kamar', 'id_kk', 'id_wilayah', 'golongan_darah',
+        'keterangan_kamar', 'id_kk', 'golongan_darah',
         'kewarganegaraan', 'berlaku_sampai', 'nim', 'nomor_sim', 'golongan_sim',
         'jurusan', 'alamat_lengkap', 'alamat_kartu',
         'kategori_penghuni', 'program_studi', 'pekerjaan', 'organisasi_perusahaan',
@@ -73,11 +72,5 @@ class Penduduk extends Model
     public function kartuKeluarga(): BelongsTo
     {
         return $this->belongsTo(KartuKeluarga::class, 'id_kk', 'id_kk')->withTrashed();
-    }
-
-    /** @return BelongsTo<Wilayah, $this> */
-    public function wilayah(): BelongsTo
-    {
-        return $this->belongsTo(Wilayah::class, 'id_wilayah', 'id_wilayah');
     }
 }

@@ -8,7 +8,6 @@ use App\Enums\StatusHunian;
 use App\Enums\StatusPerkawinan;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
-use App\Models\Wilayah;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /** @extends Factory<Penduduk> */
@@ -28,7 +27,6 @@ class PendudukFactory extends Factory
             'kampus' => null,
             'keterangan_kamar' => null,
             'id_kk' => KartuKeluarga::factory(),
-            'id_wilayah' => null,
         ];
     }
 
@@ -43,9 +41,8 @@ class PendudukFactory extends Factory
     {
         return $this->state(fn (array $attributes) => [
             'status_hunian' => StatusHunian::Kos,
-            'role_kk' => null,
-            'id_kk' => null,
-            'id_wilayah' => Wilayah::factory(),
+            'role_kk' => RoleKk::Anggota,
+            'id_kk' => KartuKeluarga::factory(),
         ]);
     }
 }

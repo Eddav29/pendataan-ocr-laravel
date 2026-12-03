@@ -44,7 +44,6 @@ class PendudukSeeder extends Seeder
                         'status_hunian' => $anggota === 1 ? StatusHunian::Tetap : StatusHunian::Kos,
                         'role_kk' => $anggota === 1 ? RoleKk::KepalaKeluarga : RoleKk::Anggota,
                         'id_kk' => $kartuKeluarga->id_kk,
-                        'id_wilayah' => $alamat->id_wilayah,
                         'kewarganegaraan' => 'WNI',
                         'golongan_darah' => ['A', 'B', 'AB', 'O'][$nomor % 4],
                     ],

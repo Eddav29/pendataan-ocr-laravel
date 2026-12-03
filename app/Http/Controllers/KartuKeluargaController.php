@@ -178,24 +178,7 @@ class KartuKeluargaController extends Controller
 
     public function keluarkanAnggota(Request $request, int $idKk, int $idPenduduk): RedirectResponse
     {
-        abort_unless($request->user()?->role_user->value === 'KetuaRT', 403);
-        $kartuKeluarga = KartuKeluarga::query()->findOrFail($idKk);
-        $penduduk = Penduduk::query()->findOrFail($idPenduduk);
-        abort_unless((int) $penduduk->id_kk === (int) $kartuKeluarga->id_kk, 404);
-        abort_unless($penduduk->role_kk !== RoleKk::KepalaKeluarga, 422);
-
-        DB::transaction(function () use ($kartuKeluarga, $penduduk): void {
-            KartuKeluarga::query()->whereKey($kartuKeluarga->id_kk)->lockForUpdate()->firstOrFail();
-            $pendudukTerkunci = Penduduk::query()->whereKey($penduduk->id_penduduk)->lockForUpdate()->firstOrFail();
-            abort_unless((int) $pendudukTerkunci->id_kk === (int) $kartuKeluarga->id_kk, 404);
-            abort_unless($pendudukTerkunci->role_kk !== RoleKk::KepalaKeluarga, 422);
-            $pendudukTerkunci->update([
-                'id_kk' => null,
-                'role_kk' => null,
-            ]);
-        });
-
-        return back()->with('status', 'Anggota dikeluarkan dari KK tanpa menghapus data penduduk.');
+        return $this->pindahkanAnggota($request, $idKk, $idPenduduk);
     }
 
     public function pindahkanAnggota(Request $request, int $idKk, int $idPenduduk): RedirectResponse
@@ -205,22 +188,32 @@ class KartuKeluargaController extends Controller
         $penduduk = Penduduk::query()->findOrFail($idPenduduk);
 
         $validated = $request->validate([
-            'id_kk_tujuan' => ['required', 'integer', 'exists:kartu_keluarga,id_kk'],
+            'id_kk_tujuan' => ['required'],
+            'nomor_kk_baru' => ['nullable', 'required_if:id_kk_tujuan,baru', 'digits:16', 'unique:kartu_keluarga,nomor_kk'],
         ]);
 
-        $kkTujuan = KartuKeluarga::query()->findOrFail((int) $validated['id_kk_tujuan']);
+        $idKkTujuan = (string) $validated['id_kk_tujuan'];
+        abort_unless($idKkTujuan === 'baru' || ctype_digit($idKkTujuan), 422);
+        $kkTujuan = $idKkTujuan !== 'baru'
+            ? KartuKeluarga::query()->findOrFail((int) $idKkTujuan)
+            : null;
         abort_unless((int) $penduduk->id_kk === (int) $kartuKeluarga->id_kk, 404);
         abort_unless($penduduk->role_kk !== RoleKk::KepalaKeluarga, 422);
+        abort_unless($kkTujuan === null || (int) $kkTujuan->id_kk !== (int) $kartuKeluarga->id_kk, 422);
 
-        DB::transaction(function () use ($kartuKeluarga, $penduduk, $kkTujuan): void {
-            KartuKeluarga::query()->whereKey($kartuKeluarga->id_kk)->lockForUpdate()->firstOrFail();
-            KartuKeluarga::query()->whereKey($kkTujuan->id_kk)->lockForUpdate()->firstOrFail();
+        DB::transaction(function () use ($kartuKeluarga, $penduduk, $kkTujuan, $validated): void {
+            $kkAsal = KartuKeluarga::query()->whereKey($kartuKeluarga->id_kk)->lockForUpdate()->firstOrFail();
+            $kkTujuanTerkunci = $kkTujuan
+                ? KartuKeluarga::query()->whereKey($kkTujuan->id_kk)->lockForUpdate()->firstOrFail()
+                : KartuKeluarga::query()->create([
+                    'nomor_kk' => $validated['nomor_kk_baru'],
+                    'id_wilayah' => $kkAsal->id_wilayah,
+                ]);
             $pendudukTerkunci = Penduduk::query()->whereKey($penduduk->id_penduduk)->lockForUpdate()->firstOrFail();
-            abort_unless((int) $pendudukTerkunci->id_kk === (int) $kartuKeluarga->id_kk, 404);
+            abort_unless((int) $pendudukTerkunci->id_kk === (int) $kkAsal->id_kk, 404);
             abort_unless($pendudukTerkunci->role_kk !== RoleKk::KepalaKeluarga, 422);
             $pendudukTerkunci->update([
-                'id_kk' => $kkTujuan->id_kk,
-                'id_wilayah' => $kkTujuan->id_wilayah,
+                'id_kk' => $kkTujuanTerkunci->id_kk,
                 'role_kk' => RoleKk::Anggota,
             ]);
         });

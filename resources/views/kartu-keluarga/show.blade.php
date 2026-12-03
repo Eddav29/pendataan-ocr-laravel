@@ -55,22 +55,19 @@
                                         </form>
                                     @endif
                                     @if ($anggota->role_kk !== \App\Enums\RoleKk::KepalaKeluarga)
-                                    <form method="POST" action="{{ route('ketua-rt.kk.anggota.pindahkan', [$kartuKeluarga->id_kk, $anggota->id_penduduk]) }}" class="flex gap-2">
+                                    <form method="POST" action="{{ route('ketua-rt.kk.anggota.pindahkan', [$kartuKeluarga->id_kk, $anggota->id_penduduk]) }}" class="grid gap-2 sm:flex sm:flex-wrap" onsubmit="return confirm('Pindahkan anggota ini ke KK tujuan?')">
                                         @csrf
                                         <label class="sr-only" for="kk-tujuan-{{ $anggota->id_penduduk }}">KK tujuan</label>
                                         <select id="kk-tujuan-{{ $anggota->id_penduduk }}" name="id_kk_tujuan" required class="min-h-10 rounded-lg border border-[#E2E8F0] px-2 text-sm">
                                             @foreach ($daftarKk as $kkTujuan)
                                                 <option value="{{ $kkTujuan->id_kk }}">{{ $kkTujuan->nomor_kk ?: 'KK '.$kkTujuan->id_kk }}</option>
                                             @endforeach
+                                            <option value="baru">Buat KK baru</option>
                                         </select>
-                                        <button type="submit" class="min-h-10 rounded-lg border border-[#E2E8F0] px-3 text-sm font-bold text-[#1E293B] hover:bg-slate-50">Pindahkan</button>
+                                        <label class="sr-only" for="nomor-kk-baru-{{ $anggota->id_penduduk }}">Nomor KK baru</label>
+                                        <input id="nomor-kk-baru-{{ $anggota->id_penduduk }}" name="nomor_kk_baru" inputmode="numeric" maxlength="16" placeholder="Nomor KK baru" class="min-h-10 rounded-lg border border-[#E2E8F0] px-2 text-sm">
+                                        <button type="submit" class="min-h-10 rounded-lg border border-[#0B4677] px-3 text-sm font-bold text-[#0B4677] hover:bg-[#EAF2F8]">Pindahkan</button>
                                     </form>
-                                    @endif
-                                    @if ($anggota->role_kk !== \App\Enums\RoleKk::KepalaKeluarga)
-                                        <form method="POST" action="{{ route('ketua-rt.kk.anggota.keluarkan', [$kartuKeluarga->id_kk, $anggota->id_penduduk]) }}" onsubmit="return confirm('Keluarkan anggota ini dari KK? Data penduduk tidak akan dihapus.')">
-                                            @csrf
-                                            <button type="submit" class="min-h-10 w-full rounded-lg border border-red-300 px-3 text-sm font-bold text-red-700 hover:bg-red-50">Keluarkan</button>
-                                        </form>
                                     @endif
                                 </div>
                             @endif

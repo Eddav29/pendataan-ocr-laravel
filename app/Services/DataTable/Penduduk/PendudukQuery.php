@@ -82,11 +82,11 @@ final class PendudukQuery
         return Penduduk::query()
             ->select([
                 'id_penduduk', 'nik', 'nama_lengkap', 'jenis_kelamin', 'status_hunian',
-                'role_kk', 'id_kk', 'id_wilayah', 'created_at', 'updated_at',
+                'role_kk', 'id_kk', 'created_at', 'updated_at',
             ])
             ->with([
-                'wilayah:id_wilayah,nama_jalan,nomor_rumah,blok',
-                'kartuKeluarga:id_kk,nomor_kk',
+                'kartuKeluarga:id_kk,nomor_kk,id_wilayah',
+                'kartuKeluarga.wilayah:id_wilayah,nama_jalan,nomor_rumah,blok',
             ]);
     }
 
