@@ -85,6 +85,15 @@ npm run dev
 
 FastAPI berada di repository `fast-api/` terpisah. README-nya menjelaskan Python 3.12, install requirements, environment key, cache model, dan startup Uvicorn. Model YOLO tidak disimpan dalam Git; PaddleX mengunduh/caches model pengenal ketika disiapkan. Setiap worker memuat modelnya sendiri; perhatikan penggunaan memori dari command dua worker yang dicontohkan README FastAPI (`../fast-api/README.md:43-63`, `../fast-api/README.md:66-112`).
 
+### Pilihan menjalankan lokal
+
+Ada dua cara menjalankan sistem saat pengembangan:
+
+1. **Native**: Laravel, FastAPI, dan Vite dijalankan dari terminal masing-masing. Setiap terminal FastAPI baru harus mengaktifkan `.venv` kembali.
+2. **Docker Compose**: gunakan repository `../rt-ocr-compose/`. Cara ini menjalankan seluruh stack dalam jaringan Docker. Laravel dibuka melalui `http://127.0.0.1:8081`; FastAPI biasanya internal dan hanya dibuka pada `http://127.0.0.1:8001/docs` saat override debug aktif.
+
+Gunakan satu runtime FastAPI pada satu port. Jika FastAPI native masih memakai port `8000` atau `8001`, Docker dapat gagal membuka port atau Swagger memakai key dari lingkungan yang berbeda. API key tidak ditulis di README; gunakan `.env` lokal dan helper generator pada repository Compose.
+
 ## Pengujian
 
 - Laravel: `php artisan test`; tes database memakai MySQL `pendataan_rt_test` (`phpunit.xml:7-14`, `phpunit.xml:27-38`).

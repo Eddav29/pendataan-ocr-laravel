@@ -43,6 +43,45 @@ Path default bobot YOLO: `model/ktp/weights/best.pt`, `model/sim/best_sim_yolo26
 
 [TERVERIFIKASI] Hasil smoke test yang dicatat README FastAPI bukan uji akurasi: SIM sample hanya satu field terdeteksi; pengukuran memory/startup yang tertulis bergantung perangkat dan bukan peak inference. Evaluasi ground truth belum dilakukan. Rujukan: `../fast-api/README.md:219-244`.
 
+## Menjalankan OCR Docker secara lokal
+
+[TERVERIFIKASI] Untuk pengujian Docker, jalankan perintah dari repository `rt-ocr-compose`:
+
+```powershell
+cd D:\skrpsi-update\rt-ocr-system\rt-ocr-compose
+docker compose up -d
+```
+
+Buka aplikasi Laravel pada `http://127.0.0.1:8081`. FastAPI Docker biasanya hanya dapat diakses Laravel melalui nama service `fastapi:8000`. Untuk membuka Swagger FastAPI, aktifkan override debug dan pastikan port `8001` tidak sedang dipakai FastAPI native:
+
+```powershell
+docker compose -f compose.yaml -f compose.override.yaml -f compose.debug.yaml up -d fastapi
+```
+
+Buka `http://127.0.0.1:8001/docs`. Endpoint yang benar adalah `POST /v1/ocr/extract`, dengan field multipart **`file`** dan **`document_type`**. Header autentikasinya adalah `X-Service-Key`; masukkan hanya nilai key, bukan teks `OCR_SERVICE_KEY=`. Rujukan: `../fast-api/src/auth.py:10-23`, `../fast-api/src/ocr/controller.py:12-19`, `../fast-api/src/ocr/upload.py:79-84`.
+
+Key Laravel dan FastAPI harus sama dalam satu lingkungan. Buat key lokal dengan helper berikut; helper tidak menampilkan key dan tidak membuat `.env` baru:
+
+```powershell
+python scripts/init_ocr_service_key.py --env-file .env
+```
+
+[TERVERIFIKASI] Image PHP Docker memasang ekstensi GD karena Laravel menormalisasi gambar dengan fungsi GD sebelum mengirimnya ke FastAPI. Image FastAPI juga harus menyertakan `dataset/ocr_reference_data.json`; file ini dipakai normalizer untuk referensi field KTP. Rujukan: `../rt-ocr-compose/docker/php/Dockerfile:13-24`, `../rt-ocr-compose/docker/fastapi/Dockerfile:1-9`, `../fast-api/src/ocr/normalizers.py:77-94`.
+
+## Troubleshooting OCR
+
+| Gejala | Arti dan pemeriksaan |
+|---|---|
+| `GET /health` berhasil tetapi form tidak terisi | Lihat `saran` pada respons. Field bernilai `null` memang tidak ditulis ke form; `status: ok` tidak menjamin semua field terbaca. |
+| Swagger mengembalikan `422 Permintaan tidak valid` | Pastikan endpoint `/v1/ocr/extract`, field `file`, field `document_type`, dan tidak ada part tambahan. |
+| Swagger mengembalikan `401` atau kunci tidak valid | Pastikan Swagger memakai key dari `.env` lingkungan yang sama dan header `X-Service-Key`. Jangan menyalin key dari FastAPI native ke Docker. |
+| Swagger mengembalikan `500 internal_error` setelah banyak field terdeteksi | Periksa apakah `dataset/ocr_reference_data.json` masuk image FastAPI. Tanpa file itu normalizer area dapat gagal. |
+| Laravel menganggap gambar rusak | Periksa ekstensi GD pada image PHP. Laravel memakai `imagecreatefromstring` dan `imagejpeg`; tanpa GD file valid dapat ditolak sebagai rusak. |
+| Port `8001` tidak dapat dibuka | Biasanya FastAPI native masih memakai port tersebut. Hentikan proses native atau gunakan satu runtime saja. |
+| Hasil OCR berbeda antara native dan Docker | Bandingkan bobot model, versi dependency, `PADDLE_CPU_THREADS`, cache PaddleX, dan apakah gambar sudah di-reencode Laravel. |
+
+[TERVERIFIKASI] OCR hanya memberi saran. Jika sebagian field kosong, pemohon tetap dapat mengisi atau memperbaikinya secara manual sebelum pengajuan dikirim. Jangan memasukkan NIK atau isi dokumen asli ke log atau laporan troubleshooting.
+
 ## Timeout: keputusan vs konfigurasi
 
 [TERVERIFIKASI] Konfigurasi Laravel menggunakan default 25 detik (`config/ocr.php:5-11`); `OcrClient` menghitung deadline total percobaan dari nilai tersebut (`app/Services/Ocr/OcrClient.php:57-113`). FastAPI juga default `OCR_MAX_SECONDS=25` (`../fast-api/src/ocr/config.py:11-20`) dan README menyatakan timeout 25 detik (`../fast-api/README.md:178-180`).

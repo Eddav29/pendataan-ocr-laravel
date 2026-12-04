@@ -35,6 +35,20 @@ Contoh OCR:
 
 [TERVERIFIKASI] Laravel dependency langsung tertulis di `composer.json`; frontend dependencies dan build script berada di `package.json`. FastAPI runtime pin ada pada `requirements/base.txt` dan `requirements/prod.txt`. Rujukan: `composer.json:11-30`, `package.json:5-27`, `../fast-api/requirements/base.txt:1-7`, `../fast-api/requirements/prod.txt:1-6`.
 
-[TIDAK DITEMUKAN] Dockerfile/Compose tidak terdaftar pada root project Laravel yang ditinjau melalui listing file. Tidak ada saran deployment pada dokumen ini.
+## Repository Docker lokal
+
+[TERVERIFIKASI] Berkas Docker berada pada repository saudara `../rt-ocr-compose/`, bukan di root Laravel. Berkas pentingnya:
+
+| Path | Fungsi sederhana |
+|---|---|
+| `../rt-ocr-compose/compose.yaml` | Menjalankan Laravel, FastAPI, MySQL, Redis, worker, scheduler, dan Nginx |
+| `../rt-ocr-compose/compose.override.yaml` | Membuka Nginx lokal pada port `8081` |
+| `../rt-ocr-compose/compose.debug.yaml` | Membuka port debug FastAPI, MySQL, dan Redis |
+| `../rt-ocr-compose/docker/php/Dockerfile` | Membuat image PHP-FPM, membangun aset Vite, dan memasang ekstensi termasuk GD |
+| `../rt-ocr-compose/docker/fastapi/Dockerfile` | Membuat image FastAPI CPU-only dan menyertakan dataset referensi OCR |
+| `../rt-ocr-compose/docker/nginx/` | Menyajikan `public/` dan meneruskan PHP ke Laravel |
+| `../rt-ocr-compose/scripts/init_ocr_service_key.py` | Membuat `OCR_SERVICE_KEY` lokal secara aman tanpa menampilkan nilainya |
+
+Docker Compose membaca `.env` yang berada di samping `compose.yaml`. File itu berisi rahasia lokal dan tidak boleh dicommit; gunakan `.env.example` hanya sebagai daftar nama variabel.
 
 Selanjutnya: [Database dan relasi](04-database-dan-relasi.md).

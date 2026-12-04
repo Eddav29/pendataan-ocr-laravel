@@ -25,11 +25,20 @@ flowchart TD
 
 [TERVERIFIKASI] Laravel membuat request HTTP ke `/v1/ocr/extract` dengan `X-Service-Key`, `X-Request-Id`, gambar JPEG, dan `document_type`. FastAPI mengautentikasi header dan memilih engine dari registry. Rujukan: `app/Services/Ocr/OcrClient.php:76-88`, `../fast-api/src/auth.py:10-23`, `../fast-api/src/ocr/router.py:8-21`, `../fast-api/src/engines/registry.py:45-58`.
 
-## Batas dua repository
+## Batas repository
 
-[TERVERIFIKASI] FastAPI tidak berada di subfolder Laravel; dokumentasi/setup FastAPI sendiri menyebut root Git `fast-api/`, dan lokasi model dihitung terhadap `PROJECT_ROOT` FastAPI. Rujukan: `../fast-api/README.md:66-70`, `../fast-api/src/engines/config.py:14-28`.
+[TERVERIFIKASI] Sistem lokal terdiri dari tiga repository yang diletakkan berdampingan:
 
-Karena repositorinya terpisah, perubahan kode atau dokumentasi OCR perlu dikelola pada repo FastAPI, bukan dianggap bagian dari commit Laravel. Link `../fast-api/...` hanya berlaku jika kedua checkout berada berdampingan dalam struktur direktori seperti lingkungan audit.
+```text
+rt-ocr-system/
+├── pendataan-ocr/   # aplikasi Laravel dan form web
+├── fast-api/        # layanan OCR FastAPI dan model pipeline
+└── rt-ocr-compose/  # Docker Compose dan Dockerfile
+```
+
+FastAPI tidak berada di dalam subfolder Laravel. `rt-ocr-compose` juga bukan source code Laravel; folder ini hanya mengatur cara dua aplikasi tersebut dijalankan bersama MySQL, Redis, worker, scheduler, dan Nginx. Rujukan: `../fast-api/src/main.py:24-102`, `../rt-ocr-compose/compose.yaml:1-167`.
+
+Karena repository terpisah, commit perubahan Laravel, FastAPI, dan Compose dilakukan pada repository masing-masing. Jangan menjalankan `git add .` dari folder induk karena dapat memasukkan repository lain sekaligus.
 
 ## Diagram urutan OCR
 
@@ -53,6 +62,20 @@ sequenceDiagram
 ```
 
 [TERVERIFIKASI] Urutan ini mengikuti route OCR Laravel, `OcrService`, client HTTP, dependency decode FastAPI dan service ekstraksi. Rujukan: `routes/web.php:26-28`, `app/Services/Ocr/OcrService.php:25-115`, `app/Services/Ocr/OcrClient.php:76-88`, `../fast-api/src/ocr/dependencies.py:37-56`, `../fast-api/src/ocr/service.py:22-74`.
+
+## Docker lokal dan port
+
+[TERVERIFIKASI] Pada konfigurasi lokal, hanya Nginx yang dipublikasikan ke host pada `http://127.0.0.1:8081`. FastAPI, MySQL, dan Redis berkomunikasi melalui jaringan Docker; FastAPI tidak perlu dibuka ke browser untuk dipakai Laravel. Override debug dapat mempublikasikan FastAPI pada `http://127.0.0.1:8001` dan MySQL/Redis pada port debug, tetapi hanya untuk pemeriksaan lokal. Rujukan: `../rt-ocr-compose/compose.override.yaml:1-3`, `../rt-ocr-compose/compose.debug.yaml:1-10`.
+
+Gunakan port sesuai tujuan:
+
+| URL | Layanan | Kegunaan |
+|---|---|---|
+| `http://127.0.0.1:8081` | Laravel melalui Nginx | Pengujian web |
+| `http://127.0.0.1:8001/docs` | FastAPI Docker saat debug aktif | Pengujian OCR langsung |
+| `http://127.0.0.1:8000` | FastAPI native atau layanan lain | Jangan diasumsikan sebagai FastAPI Docker |
+
+Jika port `8001` sudah dipakai proses Python native, hentikan proses native terlebih dahulu sebelum mengaktifkan override debug Docker. Rujukan: `../rt-ocr-compose/compose.yaml:47-60`, `../rt-ocr-compose/compose.debug.yaml:7-10`.
 
 ## Cache, sesi, dan queue
 
