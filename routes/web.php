@@ -160,6 +160,21 @@ Route::middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])->group(
         ->name('ketua-rt.penduduk.destroy');
     Route::get('/ketua-rt/penduduk/export.csv', [KetuaRtDashboardController::class, 'exportPenduduk'])
         ->name('ketua-rt.penduduk.export');
+    Route::get('/ketua-rt/kk/tambah', [KartuKeluargaController::class, 'create'])
+        ->name('ketua-rt.kk.create');
+    Route::post('/ketua-rt/kk', [KartuKeluargaController::class, 'store'])
+        ->name('ketua-rt.kk.store');
+    Route::get('/ketua-rt/kk/arsip', [KartuKeluargaController::class, 'arsip'])
+        ->name('ketua-rt.kk.arsip');
+    Route::get('/ketua-rt/kk/arsip/{idKk}', [KartuKeluargaController::class, 'showArsip'])
+        ->whereNumber('idKk')
+        ->name('ketua-rt.kk.arsip.show');
+    Route::put('/ketua-rt/kk/{idKk}/nomor', [KartuKeluargaController::class, 'updateNomor'])
+        ->whereNumber('idKk')
+        ->name('ketua-rt.kk.nomor.update');
+    Route::delete('/ketua-rt/kk/{idKk}/arsip', [KartuKeluargaController::class, 'archive'])
+        ->whereNumber('idKk')
+        ->name('ketua-rt.kk.archive');
     Route::get('/ketua-rt/kk/{kartuKeluarga:id_kk}', [KartuKeluargaController::class, 'show'])
         ->name('ketua-rt.kk.show');
     Route::get('/ketua-rt/kk/{kartuKeluarga:id_kk}/anggota/tambah', [KartuKeluargaController::class, 'createAnggota'])

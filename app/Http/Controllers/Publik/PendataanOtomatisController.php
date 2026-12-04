@@ -153,7 +153,7 @@ class PendataanOtomatisController extends Controller
             'kategori_penghuni' => ['nullable', Rule::requiredIf(fn (): bool => in_array($request->input('status_hunian'), ['Kos', 'Kontrak'], true)), Rule::in(['Mahasiswa', 'Pekerja'])],
             'pilihan_kk' => ['nullable', 'required_if:status_hunian,Tetap', Rule::in(['existing', 'baru'])],
             'id_kk' => ['nullable', 'integer'],
-            'nomor_kk' => ['nullable', 'required_if:pilihan_kk,baru', 'digits:16'],
+            'nomor_kk' => ['nullable', 'digits:16'],
             'jenis_dokumen' => ['required', Rule::enum(JenisDokumen::class)],
             'foto' => ['nullable', 'file', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
             'nomor_dokumen' => ['nullable', 'string', 'max:50'],
@@ -289,7 +289,11 @@ class PendataanOtomatisController extends Controller
                     ->lockForUpdate()
                     ->firstOrFail();
                 $kkTarget = $jenis === JenisPengajuan::TambahAnggota
-                    ? KartuKeluarga::query()->whereKey((int) $validated['id_kk'])->where('id_wilayah', $wilayah->id_wilayah)->firstOrFail()
+                    ? KartuKeluarga::query()
+                        ->whereKey((int) $validated['id_kk'])
+                        ->where('id_wilayah', $wilayah->id_wilayah)
+                        ->lockForUpdate()
+                        ->firstOrFail()
                     : null;
 
                 $user = User::create([
@@ -335,7 +339,7 @@ class PendataanOtomatisController extends Controller
                     'kk_tujuan' => $kkTarget?->id_kk,
                     'wilayah_usulan' => $wilayah->id_wilayah,
                     'role_kk_usulan' => $validated['role_kk'],
-                    'nomor_kk_usulan' => $validated['pilihan_kk'] === 'baru' ? $validated['nomor_kk'] : null,
+                    'nomor_kk_usulan' => $validated['pilihan_kk'] === 'baru' ? ($validated['nomor_kk'] ?? null) : null,
                     'golongan_darah' => $validated['golongan_darah'] ?? null,
                     'kewarganegaraan' => $validated['kewarganegaraan'] ?? null,
                     'nim' => $validated['nim'] ?? null,

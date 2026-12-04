@@ -56,7 +56,7 @@ final class PendudukManagementService
     /** @param array<string, mixed> $data */
     private function validateKk(array $data): void
     {
-        $kk = KartuKeluarga::query()->whereKey($data['id_kk'] ?? null)->first();
+        $kk = KartuKeluarga::query()->whereKey($data['id_kk'] ?? null)->lockForUpdate()->first();
         if ($kk === null) {
             throw ValidationException::withMessages(['id_kk' => 'Penduduk harus terhubung ke KK yang valid.']);
         }

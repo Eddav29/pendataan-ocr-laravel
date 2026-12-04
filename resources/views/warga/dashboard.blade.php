@@ -219,6 +219,9 @@
                     @endif
                 </div>
                 @if ($kartuKeluarga)
+                    @if ($kartuKeluarga->nomor_kk === null)
+                        <div role="status" class="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Nomor KK Anda belum tercatat. Silakan sampaikan nomor KK kepada Ketua RT agar data dapat dilengkapi.</div>
+                    @endif
                     <dl class="mt-4 grid gap-4 border-t border-[#E2E8F0] pt-4 text-sm sm:grid-cols-2">
                         <div>
                             <dt class="text-[#64748B]">Nomor KK</dt>

@@ -37,7 +37,7 @@ class PendudukManageRequest extends FormRequest
             'jenis_kelamin' => ['required', Rule::enum(JenisKelamin::class)],
             'status_perkawinan' => ['required', Rule::enum(StatusPerkawinan::class)],
             'status_hunian' => ['required', Rule::enum(StatusHunian::class)],
-            'id_kk' => ['required', 'integer', 'exists:kartu_keluarga,id_kk'],
+            'id_kk' => ['required', 'integer', Rule::exists('kartu_keluarga', 'id_kk')->whereNull('deleted_at')],
             'role_kk' => ['required', Rule::enum(RoleKk::class)],
             'golongan_darah' => ['nullable', 'in:A,B,AB,O,-'],
             'kewarganegaraan' => ['nullable', 'in:WNI,WNA'],

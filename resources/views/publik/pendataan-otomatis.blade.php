@@ -189,8 +189,9 @@
                     <h2 class="text-xl font-bold text-slate-950">4. Periksa data identitas</h2>
                     <div class="mt-5 grid gap-4 md:grid-cols-2">
                         @if ($pilihan === 'baru')
-                            <label class="md:col-span-2">Nomor KK baru
-                                <input type="text" name="nomor_kk" inputmode="numeric" maxlength="16" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
+                            <label class="md:col-span-2">Nomor KK baru <span class="font-normal text-slate-600">(opsional, 16 digit)</span>
+                                <input type="text" name="nomor_kk" inputmode="numeric" maxlength="16" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
+                                <span class="mt-2 block text-sm text-amber-700">Nomor dapat dilengkapi kemudian. Jika dikosongkan, sampaikan kepada Ketua RT saat pengajuan diproses.</span>
                             </label>
                         @endif
                         <label>NIK <span class="text-xs font-normal text-slate-500">(opsional, wajib untuk KTP)</span>

@@ -4,6 +4,7 @@
 
 @section('content')
     @php($isKetua = auth()->user()?->role_user->value === 'KetuaRT')
+    @php($isArchived = $isArchived ?? false)
     <section class="space-y-5">
         <div class="flex flex-col gap-3 border-b border-[#E2E8F0] pb-5 sm:flex-row sm:items-end sm:justify-between">
             <div>
@@ -16,7 +17,9 @@
                     @endif
                 </p>
             </div>
-            @if ($isKetua)
+            @if ($isArchived)
+                <a href="{{ route('ketua-rt.kk.arsip') }}" class="inline-flex min-h-11 items-center justify-center rounded-xl border border-[#E2E8F0] px-4 text-sm font-bold text-[#0B4677]">Kembali ke arsip</a>
+            @elseif ($isKetua)
                 <a href="{{ route('ketua-rt.kk.anggota.create', $kartuKeluarga) }}" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0B4677] px-4 text-sm font-bold text-white hover:bg-[#12385A]">
                     Tambah Anggota
                 </a>
@@ -31,6 +34,65 @@
             <div role="status" class="rounded-xl border border-green-200 bg-green-50 p-4 text-sm font-semibold text-green-800">
                 {{ session('status') }}
             </div>
+        @endif
+
+        @if ($isArchived)
+            <section class="rounded-xl border border-slate-300 bg-slate-50 p-4 text-sm text-slate-800">
+                <h2 class="font-bold">KK diarsipkan</h2>
+                <dl class="mt-3 grid gap-2 sm:grid-cols-2">
+                    <div><dt class="text-slate-600">Alasan</dt><dd class="font-semibold">{{ ['salah_input' => 'Salah input', 'kk_ganda' => 'KK ganda', 'lainnya' => 'Lainnya'][$kartuKeluarga->deletion_reason] ?? '—' }}</dd></div>
+                    <div><dt class="text-slate-600">Tanggal arsip</dt><dd class="font-semibold">{{ $kartuKeluarga->deleted_at?->format('d-m-Y H:i') ?? '—' }}</dd></div>
+                    <div><dt class="text-slate-600">Diarsipkan oleh</dt><dd class="font-semibold">{{ $kartuKeluarga->deletedBy?->nama ?? 'Akun tidak tersedia' }}</dd></div>
+                    @if ($kartuKeluarga->deletion_note)<div class="sm:col-span-2"><dt class="text-slate-600">Catatan</dt><dd class="whitespace-pre-line font-semibold">{{ $kartuKeluarga->deletion_note }}</dd></div>@endif
+                </dl>
+            </section>
+        @elseif ($kartuKeluarga->nomor_kk === null)
+            <div role="status" class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">Nomor KK belum tercatat. Warga yang terhubung ke KK ini akan diminta menyampaikan nomornya kepada Ketua RT.</div>
+        @endif
+
+        @if ($isKetua && ! $isArchived)
+            <section class="grid gap-4 lg:grid-cols-2">
+                <form method="POST" action="{{ route('ketua-rt.kk.nomor.update', $kartuKeluarga->id_kk) }}" class="space-y-3 rounded-xl border border-[#E2E8F0] bg-white p-4">
+                    @csrf
+                    @method('PUT')
+                    <h2 class="font-bold text-[#1E293B]">Koreksi nomor KK</h2>
+                    <label class="block text-sm font-semibold">Nomor KK <span class="font-normal text-[#64748B]">(boleh dikosongkan)</span>
+                        <input name="nomor_kk" inputmode="numeric" maxlength="16" value="{{ old('nomor_kk', $kartuKeluarga->nomor_kk) }}" class="mt-1 min-h-10 w-full rounded-lg border border-[#E2E8F0] px-3">
+                    </label>
+                    @error('nomor_kk')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
+                    <label class="block text-sm font-semibold">Alasan koreksi
+                        <textarea name="alasan_perubahan" required maxlength="500" rows="2" class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2">{{ old('alasan_perubahan') }}</textarea>
+                    </label>
+                    @error('alasan_perubahan')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
+                    <button type="submit" class="min-h-10 rounded-lg border border-[#0B4677] px-4 text-sm font-bold text-[#0B4677]">Simpan nomor</button>
+                </form>
+
+                <form method="POST" action="{{ route('ketua-rt.kk.archive', $kartuKeluarga->id_kk) }}" class="space-y-3 rounded-xl border border-red-200 bg-white p-4" onsubmit="return confirm('Arsipkan KK ini? Data tidak dihapus permanen.')">
+                    @csrf
+                    @method('DELETE')
+                    <h2 class="font-bold text-red-800">Arsipkan KK kosong</h2>
+                    <p class="text-sm text-[#64748B]">KK dengan anggota aktif atau pengajuan berjalan tidak dapat diarsipkan. Arsip tidak dapat dipulihkan melalui aplikasi.</p>
+                    <label class="block text-sm font-semibold">Alasan
+                        <select name="alasan_arsip" required class="mt-1 min-h-10 w-full rounded-lg border border-[#E2E8F0] bg-white px-3">
+                            <option value="">Pilih alasan</option>
+                            <option value="salah_input" @selected(old('alasan_arsip') === 'salah_input')>Salah input</option>
+                            <option value="kk_ganda" @selected(old('alasan_arsip') === 'kk_ganda')>KK ganda</option>
+                            <option value="lainnya" @selected(old('alasan_arsip') === 'lainnya')>Lainnya</option>
+                        </select>
+                    </label>
+                    @error('alasan_arsip')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
+                    <label class="block text-sm font-semibold">Catatan <span class="font-normal text-[#64748B]">(wajib jika alasan lainnya)</span>
+                        <textarea name="catatan_arsip" maxlength="500" rows="2" class="mt-1 w-full rounded-lg border border-[#E2E8F0] px-3 py-2">{{ old('catatan_arsip') }}</textarea>
+                    </label>
+                    @error('catatan_arsip')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
+                    <label class="block text-sm font-semibold">Konfirmasi kata sandi
+                        <input type="password" name="kata_sandi_saat_ini" required autocomplete="current-password" class="mt-1 min-h-10 w-full rounded-lg border border-[#E2E8F0] px-3">
+                    </label>
+                    @error('kata_sandi_saat_ini')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
+                    @error('kartu_keluarga')<p class="text-sm text-red-700">{{ $message }}</p>@enderror
+                    <button type="submit" class="min-h-10 rounded-lg bg-red-700 px-4 text-sm font-bold text-white">Arsipkan KK</button>
+                </form>
+            </section>
         @endif
 
         <section aria-labelledby="anggota-kk" class="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white">
@@ -65,7 +127,10 @@
                                             <option value="baru">Buat KK baru</option>
                                         </select>
                                         <label class="sr-only" for="nomor-kk-baru-{{ $anggota->id_penduduk }}">Nomor KK baru</label>
-                                        <input id="nomor-kk-baru-{{ $anggota->id_penduduk }}" name="nomor_kk_baru" inputmode="numeric" maxlength="16" placeholder="Nomor KK baru" class="min-h-10 rounded-lg border border-[#E2E8F0] px-2 text-sm">
+                                        <div>
+                                            <input id="nomor-kk-baru-{{ $anggota->id_penduduk }}" name="nomor_kk_baru" inputmode="numeric" maxlength="16" placeholder="Nomor KK baru (opsional)" class="min-h-10 rounded-lg border border-[#E2E8F0] px-2 text-sm">
+                                            <p class="mt-1 max-w-64 text-xs text-amber-700">Jika kosong, warga pada KK baru akan melihat pengingat untuk menyampaikan nomor kepada Ketua RT.</p>
+                                        </div>
                                         <button type="submit" class="min-h-10 rounded-lg border border-[#0B4677] px-3 text-sm font-bold text-[#0B4677] hover:bg-[#EAF2F8]">Pindahkan</button>
                                     </form>
                                     @endif

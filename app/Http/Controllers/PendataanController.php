@@ -62,8 +62,8 @@ class PendataanController extends Controller
         $validated = $request->validate([
             'id_wilayah' => ['required', 'integer', Rule::exists('wilayah', 'id_wilayah')->whereNull('deleted_at')],
             'pilihan_kk' => ['nullable', 'required_if:status_hunian,Tetap', 'in:baru,existing'],
-            'id_kk' => ['nullable', 'integer', 'required_if:pilihan_kk,existing', 'exists:kartu_keluarga,id_kk'],
-            'nomor_kk' => ['nullable', 'required_if:pilihan_kk,baru', 'digits:16'],
+            'id_kk' => ['nullable', 'integer', 'required_if:pilihan_kk,existing', Rule::exists('kartu_keluarga', 'id_kk')->whereNull('deleted_at')],
+            'nomor_kk' => ['nullable', 'digits:16'],
             'nik' => ['nullable', 'digits:16'],
             'nama_lengkap' => ['required', 'string', 'max:150'],
             'tempat_lahir' => ['required', 'string', 'max:100'],
@@ -112,6 +112,9 @@ class PendataanController extends Controller
                     ->whereKey($wilayah->id_wilayah)
                     ->lockForUpdate()
                     ->firstOrFail();
+                if ($kkTarget !== null) {
+                    KartuKeluarga::query()->whereKey($kkTarget)->lockForUpdate()->firstOrFail();
+                }
                 $pengajuan = PengajuanPendataan::create([
                     'jenis_pengajuan' => $jenis,
                     'status' => StatusPengajuan::Pending,

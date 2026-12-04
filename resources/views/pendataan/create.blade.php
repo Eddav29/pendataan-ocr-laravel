@@ -75,8 +75,9 @@
                         <input type="radio" name="pilihan_kk" value="baru" class="mt-1" required>
                         <span class="w-full">
                             <strong>Buat KK baru</strong>
-                            <input type="text" name="nomor_kk" maxlength="16" placeholder="Nomor KK baru (16 digit)"
+                            <input type="text" name="nomor_kk" inputmode="numeric" maxlength="16" placeholder="Nomor KK baru (opsional, 16 digit)"
                                    class="mt-3 block w-full rounded-lg border border-slate-300 px-3 py-2">
+                            <span class="mt-2 block text-sm text-amber-700">Nomor dapat dilengkapi kemudian. Jika dikosongkan, ingatkan Ketua RT saat pengajuan diproses.</span>
                         </span>
                     </label>
                 </section>

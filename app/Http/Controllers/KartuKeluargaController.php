@@ -15,7 +15,9 @@ use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
 use App\Models\PengajuanPendataan;
 use App\Models\User;
+use App\Models\Wilayah;
 use App\Services\Audit\AuditLogger;
+use App\Services\Auth\KataSandiService;
 use App\Services\Nik\NikGuard;
 use App\Services\Notifikasi\NotifikasiService;
 use App\Services\Ocr\OcrService;
@@ -24,10 +26,182 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 class KartuKeluargaController extends Controller
 {
+    public function create(): View
+    {
+        return view('kartu-keluarga.create', [
+            'wilayah' => Wilayah::query()
+                ->where('rt', config('pendataan.wilayah.rt'))
+                ->where('rw', config('pendataan.wilayah.rw'))
+                ->orderBy('nama_jalan')
+                ->orderBy('nomor_rumah')
+                ->get(),
+        ]);
+    }
+
+    public function store(Request $request, AuditLogger $auditLogger): RedirectResponse
+    {
+        $data = $request->validate([
+            'id_wilayah' => [
+                'required',
+                'integer',
+                Rule::exists('wilayah', 'id_wilayah')
+                    ->whereNull('deleted_at')
+                    ->where('rt', config('pendataan.wilayah.rt'))
+                    ->where('rw', config('pendataan.wilayah.rw')),
+            ],
+            'nomor_kk' => ['nullable', 'digits:16', Rule::unique('kartu_keluarga', 'nomor_kk')],
+        ]);
+
+        $kk = DB::transaction(function () use ($data, $auditLogger): KartuKeluarga {
+            $wilayah = Wilayah::query()->whereKey($data['id_wilayah'])->lockForUpdate()->firstOrFail();
+            $kk = KartuKeluarga::query()->create([
+                'nomor_kk' => $data['nomor_kk'] ?? null,
+                'id_wilayah' => $wilayah->id_wilayah,
+            ]);
+
+            $auditLogger->catat(
+                KategoriLog::Administratif,
+                'kk.dibuat',
+                KartuKeluarga::class,
+                $kk->id_kk,
+                nilaiBaru: [
+                    'nomor_kk' => $this->maskerNomorKk($kk->nomor_kk),
+                    'id_wilayah' => $kk->id_wilayah,
+                ],
+            );
+
+            return $kk;
+        });
+
+        return redirect()->route('ketua-rt.kk.show', $kk)->with('status', 'Kartu Keluarga berhasil dibuat.');
+    }
+
+    public function arsip(): View
+    {
+        return view('kartu-keluarga.arsip', [
+            'daftarKk' => KartuKeluarga::onlyTrashed()
+                ->with(['wilayah', 'deletedBy'])
+                ->latest('deleted_at')
+                ->paginate(20),
+        ]);
+    }
+
+    public function showArsip(int $idKk): View
+    {
+        $kartuKeluarga = KartuKeluarga::withTrashed()
+            ->with(['wilayah', 'anggota' => fn ($query) => $query->withTrashed(), 'kepalaKeluarga', 'deletedBy'])
+            ->findOrFail($idKk);
+        abort_unless($kartuKeluarga->trashed(), 404);
+
+        return view('kartu-keluarga.show', [
+            'kartuKeluarga' => $kartuKeluarga,
+            'daftarKk' => collect(),
+            'pengajuanAnggota' => collect(),
+            'isArchived' => true,
+        ]);
+    }
+
+    public function updateNomor(Request $request, int $idKk, AuditLogger $auditLogger): RedirectResponse
+    {
+        $data = $request->validate([
+            'nomor_kk' => ['nullable', 'digits:16', Rule::unique('kartu_keluarga', 'nomor_kk')->ignore($idKk, 'id_kk')],
+            'alasan_perubahan' => ['required', 'string', 'max:500'],
+        ]);
+
+        DB::transaction(function () use ($idKk, $data, $auditLogger): void {
+            $kk = KartuKeluarga::query()->whereKey($idKk)->lockForUpdate()->firstOrFail();
+            $nomorLama = $kk->nomor_kk;
+            $nomorBaru = $data['nomor_kk'] ?? null;
+
+            if ($nomorLama === $nomorBaru) {
+                return;
+            }
+
+            $kk->update(['nomor_kk' => $nomorBaru]);
+            $auditLogger->catat(
+                KategoriLog::Administratif,
+                'kk.nomor_diperbarui',
+                KartuKeluarga::class,
+                $kk->id_kk,
+                ['nomor_kk' => $this->maskerNomorKk($nomorLama)],
+                [
+                    'nomor_kk' => $this->maskerNomorKk($nomorBaru),
+                    'alasan_perubahan_diberikan' => true,
+                ],
+            );
+        });
+
+        return back()->with('status', 'Nomor Kartu Keluarga berhasil diperbarui.');
+    }
+
+    public function archive(
+        Request $request,
+        int $idKk,
+        AuditLogger $auditLogger,
+        KataSandiService $kataSandiService,
+    ): RedirectResponse {
+        $data = $request->validate([
+            'alasan_arsip' => ['required', Rule::in(['salah_input', 'kk_ganda', 'lainnya'])],
+            'catatan_arsip' => ['nullable', 'required_if:alasan_arsip,lainnya', 'string', 'max:500'],
+            'kata_sandi_saat_ini' => ['required', 'string', 'max:255'],
+        ]);
+        $user = $request->user();
+        abort_unless($user instanceof User, 401);
+
+        if (! $kataSandiService->verifikasiSaatIni($user, $data['kata_sandi_saat_ini'])) {
+            throw ValidationException::withMessages(['kata_sandi_saat_ini' => 'Konfirmasi kata sandi tidak sesuai.']);
+        }
+
+        DB::transaction(function () use ($idKk, $data, $user, $auditLogger): void {
+            $kk = KartuKeluarga::query()->whereKey($idKk)->lockForUpdate()->firstOrFail();
+            $anggotaAktif = Penduduk::query()
+                ->where('id_kk', $kk->id_kk)
+                ->lockForUpdate()
+                ->first(['id_penduduk']);
+            $pengajuanAktif = PengajuanPendataan::query()
+                ->whereIn('status', [StatusPengajuan::Pending->value, StatusPengajuan::Revisi->value])
+                ->where(static function ($query) use ($kk): void {
+                    $query->where('id_kk_target', $kk->id_kk)
+                        ->orWhereHas('dataUsulan', static fn ($usulan) => $usulan->where('kk_tujuan', $kk->id_kk));
+                })
+                ->lockForUpdate()
+                ->first(['id_pengajuan']);
+
+            if ($anggotaAktif !== null || $pengajuanAktif !== null) {
+                throw ValidationException::withMessages([
+                    'kartu_keluarga' => 'KK hanya dapat diarsipkan jika tidak memiliki anggota aktif atau pengajuan yang masih berjalan.',
+                ]);
+            }
+
+            $kk->forceFill([
+                'deleted_by' => $user->id_user,
+                'deletion_reason' => $data['alasan_arsip'],
+                'deletion_note' => $data['catatan_arsip'] ?? null,
+            ])->save();
+            $kk->delete();
+
+            $auditLogger->catat(
+                KategoriLog::Administratif,
+                'kk.diarsipkan',
+                KartuKeluarga::class,
+                $kk->id_kk,
+                ['nomor_kk' => $this->maskerNomorKk($kk->nomor_kk)],
+                [
+                    'hasil' => 'soft_deleted',
+                    'alasan' => $data['alasan_arsip'],
+                ],
+            );
+        });
+
+        return redirect()->route('ketua-rt.kk.arsip')->with('status', 'KK berhasil diarsipkan. Data historis tetap tersimpan.');
+    }
+
     public function show(Request $request, KartuKeluarga $kartuKeluarga): View
     {
         $this->otorisasiKk($request, $kartuKeluarga);
@@ -54,6 +228,7 @@ class KartuKeluargaController extends Controller
             'kartuKeluarga' => $kartuKeluarga,
             'daftarKk' => $daftarKk,
             'pengajuanAnggota' => $pengajuanAnggota,
+            'isArchived' => false,
         ]);
     }
 
@@ -97,6 +272,7 @@ class KartuKeluargaController extends Controller
             $ocrService,
         ): PengajuanPendataan {
             return DB::transaction(function () use ($request, $kartuKeluarga, $validated, $nik, $ocrService): PengajuanPendataan {
+                $kkTerkunci = KartuKeluarga::query()->whereKey($kartuKeluarga->id_kk)->lockForUpdate()->firstOrFail();
                 app(NikGuard::class)->pastikanBelumAda($nik);
 
                 $pengajuan = PengajuanPendataan::create([
@@ -104,7 +280,7 @@ class KartuKeluargaController extends Controller
                     'status' => StatusPengajuan::Pending,
                     'tanggal_pengajuan' => now(),
                     'id_user' => $request->user()->id_user,
-                    'id_kk_target' => $kartuKeluarga->id_kk,
+                    'id_kk_target' => $kkTerkunci->id_kk,
                     'nik_aktif' => $nik,
                 ]);
                 $pengajuan->update([
@@ -125,8 +301,8 @@ class KartuKeluargaController extends Controller
                     'jenis_kelamin_usulan' => $validated['jenis_kelamin'],
                     'status_perkawinan_usulan' => $validated['status_perkawinan'],
                     'status_hunian' => $validated['status_hunian'],
-                    'kk_tujuan' => $kartuKeluarga->id_kk,
-                    'wilayah_usulan' => $kartuKeluarga->id_wilayah,
+                    'kk_tujuan' => $kkTerkunci->id_kk,
+                    'wilayah_usulan' => $kkTerkunci->id_wilayah,
                     'role_kk_usulan' => RoleKk::Anggota,
                     'alamat_lengkap' => $validated['alamat_lengkap'] ?? null,
                 ]);
@@ -191,7 +367,7 @@ class KartuKeluargaController extends Controller
 
         $validated = $request->validate([
             'id_kk_tujuan' => ['required'],
-            'nomor_kk_baru' => ['nullable', 'required_if:id_kk_tujuan,baru', 'digits:16', 'unique:kartu_keluarga,nomor_kk'],
+            'nomor_kk_baru' => ['nullable', 'digits:16', Rule::unique('kartu_keluarga', 'nomor_kk')],
         ]);
 
         $idKkTujuan = (string) $validated['id_kk_tujuan'];
@@ -208,7 +384,7 @@ class KartuKeluargaController extends Controller
             $kkTujuanTerkunci = $kkTujuan
                 ? KartuKeluarga::query()->whereKey($kkTujuan->id_kk)->lockForUpdate()->firstOrFail()
                 : KartuKeluarga::query()->create([
-                    'nomor_kk' => $validated['nomor_kk_baru'],
+                    'nomor_kk' => $validated['nomor_kk_baru'] ?? null,
                     'id_wilayah' => $kkAsal->id_wilayah,
                 ]);
             $pendudukTerkunci = Penduduk::query()->whereKey($penduduk->id_penduduk)->lockForUpdate()->firstOrFail();
@@ -272,6 +448,11 @@ class KartuKeluargaController extends Controller
         });
 
         return back()->with('status', 'Kepala keluarga berhasil diperbarui.');
+    }
+
+    private function maskerNomorKk(?string $nomor): ?string
+    {
+        return $nomor === null ? null : substr($nomor, 0, 4).str_repeat('*', max(0, strlen($nomor) - 4));
     }
 
     private function otorisasiKk(Request $request, KartuKeluarga $kartuKeluarga): void
