@@ -51,6 +51,13 @@
             'aktif' => request()->routeIs('ketua-rt.wilayah.*'),
         ],
         [
+            'label' => 'Manajemen Akun',
+            'label_singkat' => 'Akun',
+            'ikon' => 'user',
+            'href' => route('ketua-rt.akun.index'),
+            'aktif' => request()->routeIs('ketua-rt.akun.*'),
+        ],
+        [
             'label' => 'Audit Aktivitas',
             'label_singkat' => 'Audit',
             'ikon' => 'clipboard-check',

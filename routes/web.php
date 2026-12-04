@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LupaKataSandiController;
 use App\Http\Controllers\Auth\ProfilController;
 use App\Http\Controllers\KartuKeluargaController;
+use App\Http\Controllers\KetuaRt\AkunController;
 use App\Http\Controllers\KetuaRt\AuditAktivitasController;
 use App\Http\Controllers\KetuaRt\DashboardController as KetuaRtDashboardController;
 use App\Http\Controllers\KetuaRt\LaporanController as KetuaRtLaporanController;
@@ -116,6 +117,11 @@ Route::get('/ketua-rt/dashboard', [KetuaRtDashboardController::class, 'index'])
     ->middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])
     ->name('ketua-rt.dashboard');
 Route::middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])->group(function (): void {
+    Route::get('/ketua-rt/akun', [AkunController::class, 'index'])
+        ->name('ketua-rt.akun.index');
+    Route::get('/ketua-rt/akun/{idUser}', [AkunController::class, 'show'])
+        ->whereNumber('idUser')
+        ->name('ketua-rt.akun.show');
     Route::get('/ketua-rt/wilayah', [KetuaRtWilayahController::class, 'index'])
         ->name('ketua-rt.wilayah.index');
     Route::post('/ketua-rt/wilayah', [KetuaRtWilayahController::class, 'store'])
