@@ -1,150 +1,107 @@
-# Pendataan Warga RT 07
+# Sistem Pendataan Warga RT
 
-Aplikasi Laravel untuk alur pengajuan dan validasi data warga pada lingkungan RT. Implementasi mencakup halaman publik, autentikasi, integrasi OCR untuk menyarankan isian, pengajuan pendataan, pemeriksaan status, dan persetujuan oleh Ketua RT.
+[TERVERIFIKASI] Aplikasi ini menyediakan halaman web pendataan warga, pengajuan yang ditinjau Ketua RT, pengelolaan data Penduduk dan Kartu Keluarga, serta layanan OCR terpisah untuk menghasilkan saran pengisian dokumen. Pada jalur pengajuan publik, data baru menjadi Penduduk setelah disetujui; selain itu ada jalur pencatatan manual oleh Ketua RT. Rujukan: `routes/web.php:24-47`, `app/Http/Controllers/PendataanController.php:234-343`, `routes/web.php:125-140`.
 
-Endpoint OCR adalah rute web publik berbasis sesi dan CSRF, bukan API bearer publik. Tahap OCR hanya menormalisasi dan menyimpan foto sementara serta mengembalikan saran; belum menulis data OCR atau berkas final ke basis data.
+## Latar belakang dan tujuan
 
-## Fitur saat ini
+[TERVERIFIKASI] Data yang dikirim pemohon disimpan sebagai usulan sampai ada keputusan petugas, sementara Penduduk resmi memiliki hubungan wajib ke KK. OCR membantu mengurangi pengetikan ulang, namun nilai OCR tetap perlu diperiksa pemohon. Rujukan: `app/Http/Controllers/PendataanController.php:108-150`, `app/Http/Controllers/PendataanController.php:254-313`, `app/Http/Controllers/Publik/OcrController.php:23-30`.
 
-- Halaman beranda publik dan proses masuk/keluar.
-- Permintaan dan pengaturan ulang kata sandi, serta penggantian kata sandi akun.
-- Alur pengajuan pendataan, tampilan status pengajuan, dan persetujuan Ketua RT.
-- Ekstraksi OCR KTP/SIM/KTM dengan pemrosesan gambar lokal dan mode isian manual saat layanan tidak tersedia.
-- Pembatasan akses menggunakan autentikasi, status akun, peran, serta middleware kata sandi awal.
-- Model domain untuk wilayah, kartu keluarga, penduduk, pengajuan, usulan, dokumen, pengguna, dan log aktivitas.
-- Utilitas layanan untuk autentikasi, kata sandi, audit, serta pencegahan duplikasi NIK.
+## Fitur yang terimplementasi
 
-Dashboard saat ini bersifat awal/sementara. Lihat [rute aplikasi](routes/README.md) untuk batas akses dan [Controllers](app/Http/Controllers/README.md) untuk alurnya.
+- [TERVERIFIKASI] Halaman publik, login/logout, reset dan perubahan kata sandi. `routes/web.php:24-28`, `routes/web.php:49-67`, `app/Http/Controllers/Auth/LoginController.php:17-49`.
+- [TERVERIFIKASI] Wizard pendataan publik, pelacakan dengan kode/token, dan revisi pengajuan. `routes/web.php:30-47`, `app/Http/Controllers/Publik/PelacakanPengajuanController.php:29-83`, `app/Http/Controllers/Publik/PelacakanPengajuanController.php:85-187`.
+- [TERVERIFIKASI] Ketua RT dapat meninjau pendataan, meminta revisi, menyetujui, atau menolak. `routes/web.php:175-182`, `app/Http/Controllers/PendataanController.php:234-455`.
+- [TERVERIFIKASI] Ketua RT dapat menambah/mengubah data Penduduk, melihat daftar KK, memindahkan anggota atau menetapkan kepala KK; endpoint hapus Penduduk ada tetapi service menolaknya. Warga kepala keluarga dapat melihat KK dan mengajukan anggota. `routes/web.php:93-154`, `app/Http/Controllers/KartuKeluargaController.php:29-265`.
+- [TERVERIFIKASI] Ada pengajuan layanan administrasi warga, pemrosesan Ketua RT, riwayat, notifikasi dalam aplikasi, laporan ringkas, dan ekspor CSV. `routes/web.php:100-111`, `routes/web.php:155-172`, `app/Services/Notifikasi/NotifikasiService.php:10-38`, `app/Http/Controllers/KetuaRt/LaporanController.php:14-68`.
+- [TERVERIFIKASI] OCR mendukung KTP/SIM/KTM. Jika layanan gagal untuk alasan layanan, Laravel dapat mengembalikan mode manual. `routes/web.php:26-28`, `app/Services/Ocr/OcrService.php:38-75`.
 
-## Teknologi
+## Nilai praktis
 
-- PHP 8.3 atau lebih baru
-- Laravel 13
-- MySQL
-- Blade untuk halaman dan komponen UI
-- Tailwind CSS 4 dan Vite Plus untuk aset frontend
-- Scramble (dependensi pengembangan) untuk dokumentasi rute API pada lingkungan lokal dan testing
+[TERVERIFIKASI] Pemisahan data usulan dari data Penduduk memungkinkan pemeriksaan sebelum pembuatan record resmi pada alur pengajuan; approval berjalan dalam transaksi. OCR mengembalikan saran, field yang perlu dicek, dan field kosong, bukan bukti keaslian dokumen. Rujukan: `app/Http/Controllers/PendataanController.php:254-323`, `app/Services/Ocr/OcrResultMapper.php:57-89`, `app/Http/Controllers/Publik/OcrController.php:23-30`.
 
-## Persiapan dan instalasi
+## Teknologi terverifikasi
 
-Pastikan PHP, Composer, Node.js/npm, dan MySQL tersedia. Buat database MySQL kosong dan akun yang memiliki izin untuk membuat/mengubah tabel.
+- Laravel: PHP `^8.3`, Laravel Framework `^13.17`, Livewire `^4.1` (`composer.json:11-17`).
+- Frontend: Tailwind CSS `^4.0.7`, Vite Plus `1.5.1` dengan Vite core alias `1.5.1` (`package.json:9-17`). Build command adalah `npm run build` (`package.json:5-8`).
+- Basis data utama: konfigurasi MySQL dan migration dengan constraint MySQL (`config/database.php:47-57`, `database/migrations/2026_11_27_100003_create_penduduk_table.php:35-40`). Test suite mengatur MySQL database `pendataan_rt_test` (`phpunit.xml:20-38`).
+- OCR adalah repository terpisah `../fast-api`, menggunakan FastAPI, Uvicorn, Ultralytics, Torch, PaddlePaddle, dan PaddleOCR sesuai `../fast-api/requirements/base.txt:1-7` dan `../fast-api/requirements/prod.txt:1-6`.
 
-1. Pasang dependensi:
+## Arsitektur
 
-   ```powershell
-   composer install
-   npm install
-   ```
+```mermaid
+flowchart LR
+    W[Browser Warga / Ketua RT] --> L[Laravel web]
+    L --> DB[(MySQL)]
+    L --> ST[(Private identity storage)]
+    L -->|HTTP multipart + X-Service-Key| F[FastAPI OCR]
+    F --> Y[YOLO detector]
+    F --> P[Shared Paddle text recognizer]
+```
 
-2. Salin `.env.example` menjadi `.env` (PowerShell):
+[TERVERIFIKASI] Laravel menyimpan unggahan identitas pada disk privat dan mengirim JPEG multipart ke FastAPI; service OCR memproses dokumen melalui engine berdasarkan jenisnya. Rujukan: `config/filesystems.php:52-57`, `app/Services/Ocr/OcrClient.php:76-88`, `../fast-api/src/engines/registry.py:19-43`.
 
-   ```powershell
-   Copy-Item .env.example .env
-   ```
+## Alur ringkas
 
-   Pada shell Unix, gunakan `cp .env.example .env`.
+1. [TERVERIFIKASI] Pemohon membuat pengajuan melalui wizard. Record dibuat pada `pengajuan_pendataan` dan `data_usulan`; akun publik berstatus menunggu persetujuan. `app/Http/Controllers/Publik/PendataanOtomatisController.php:292-329`.
+2. [TERVERIFIKASI] Ketua RT menyetujui, meminta revisi, atau menolak. Hanya approval membuat `Penduduk`; bila perlu KK dibuat, dan akun pemohon yang memenuhi syarat dihubungkan serta diaktifkan. `app/Http/Controllers/PendataanController.php:234-343`, `app/Http/Controllers/PendataanController.php:345-455`.
+3. [TERVERIFIKASI] Setiap Penduduk wajib punya KK menurut migration terkini; kepala keluarga ditandai melalui `role_kk`. `database/migrations/2026_12_03_100001_make_penduduk_require_kk_and_remove_wilayah.php:14-40`, `app/Models/KartuKeluarga.php:41-46`.
 
-3. Sesuaikan `.env` untuk koneksi database, lalu isi `ADMIN_PASSWORD_AWAL` dengan kata sandi awal yang aman. Seeder Ketua RT membutuhkan konfigurasi ini; jangan memakai atau menyimpan kata sandi produksi di repositori. Pastikan database yang disebut oleh `DB_DATABASE` sudah dibuat.
+## Struktur repository
 
-4. Buat application key, migrasikan skema, dan jalankan seeder:
+Repository Laravel ini adalah `pendataan-ocr/`; OCR ada pada repository tetangga `fast-api/`, bukan subdirectory Laravel.
 
-   ```powershell
-   php artisan key:generate
-   php artisan migrate --seed
-   ```
+| Path | Peran | Rujukan |
+|---|---|---|
+| `app/Http/Controllers` | Menerima request dan menjalankan alur layar/API | `routes/web.php:5-21` |
+| `app/Models` | Model dan relasi Eloquent | `app/Models/Penduduk.php:32-75` |
+| `app/Services` | Aturan lintas-controller, OCR, auth, audit, laporan | `app/Services/Ocr/OcrService.php:15-23` |
+| `database/migrations` | Definisi struktur dan constraint tabel | `database/migrations/2026_11_27_100003_create_penduduk_table.php:12-40` |
+| `resources/views` | Tampilan Blade, termasuk dashboard dan wizard | `app/Http/Controllers/Publik/PendataanOtomatisController.php:44-48` |
+| `tests` | Unit dan feature tests Laravel | `phpunit.xml:7-14` |
+| `../fast-api/src` | API OCR, validasi upload, pipeline engine | `../fast-api/src/main.py:24-102` |
 
-   Seeder wilayah berisi data sementara untuk pengembangan. Tinjau dan ganti data tersebut sebelum penggunaan nyata.
+## Persiapan dan menjalankan lokal
 
-5. Siapkan aset:
+[TERVERIFIKASI] Kebutuhan yang tertulis: PHP `^8.3`, Composer, Node/npm untuk frontend, MySQL untuk koneksi database, dan Python 3.12 untuk FastAPI. `composer.json` menetapkan PHP; `phpunit.xml` menetapkan MySQL untuk test; README FastAPI menyebut Python 3.12. Versi minimum/maximum Node.js tidak ditetapkan dalam `package.json`, jadi gunakan versi yang sesuai dengan Vite Plus 1.5.1 dan verifikasi di lingkungan lokal (`composer.json:11-17`, `phpunit.xml:27-38`, `package.json:5-17`, `../fast-api/README.md:66-70`).
 
-   ```powershell
-   npm run build
-   ```
+Di root repository Laravel:
 
-## Konfigurasi penting
+```powershell
+composer install
+npm install
+Copy-Item .env.example .env
+```
 
-Konfigurasi aplikasi dibaca dari `.env` melalui berkas `config/`; jangan membaca nilai lingkungan langsung dari kode aplikasi.
+Isi konfigurasi lokal secara aman. Jangan menyalin `.env` ke Git atau dokumentasi. Siapkan database pengembangan yang kosong; jalankan `php artisan key:generate` dan `php artisan migrate --seed` hanya jika memang ingin membuat schema serta data pengembangan di database tersebut. Seeder menambahkan Wilayah, Ketua RT dan Penduduk contoh; jangan arahkan perintah ini ke database berisi data yang ingin dipertahankan (`database/seeders/DatabaseSeeder.php:7-16`). Perintah migrasi/seeder tidak dijalankan saat dokumentasi ini dibuat.
 
-- Database menggunakan MySQL. Pengujian juga menggunakan MySQL dan nama database tes `pendataan_rt_test` yang ditentukan di `phpunit.xml`; siapkan database tes terpisah sebelum menjalankan suite.
-- Session default menggunakan file dengan masa berlaku 120 menit. Untuk produksi HTTPS, atur `SESSION_SECURE_COOKIE=true`.
-- Queue default menggunakan database. Jalankan worker agar notifikasi reset kata sandi yang diantrikan dapat diproses.
-- Mail default diarahkan ke log; sesuaikan konfigurasi mail jika ingin mengirim email sungguhan.
-- `OCR_SERVICE_URL` dan `OCR_SERVICE_KEY` menghubungkan Laravel ke layanan FastAPI OCR. Atur juga `OCR_TIMEOUT` (30 detik per percobaan), `OCR_RETRIES` (1), dan `OCR_RETRY_DELAY_MS` (1000) sesuai lingkungan.
-- Dokumen identitas menggunakan disk privat; jangan menambahkan disk tersebut ke tautan publik.
-- Agar foto unggahan hingga 5 MB dapat diterima, atur PHP `upload_max_filesize` minimal `6M`, `post_max_size` minimal `8M`, `memory_limit` minimal `256M`, dan `max_execution_time` minimal `90`.
-
-Jangan membagikan atau mengomit `.env`, kredensial database, kunci OCR, maupun kata sandi awal.
-
-## Menjalankan aplikasi
-
-Jalankan server Laravel:
+Jalankan Laravel dan frontend pada terminal terpisah:
 
 ```powershell
 php artisan serve
-```
-
-Untuk pengembangan frontend, jalankan di terminal terpisah:
-
-```powershell
 npm run dev
 ```
 
-Karena queue menggunakan driver database secara default, jalankan worker di terminal lain jika ingin memproses notifikasi:
+`npm run build` membangun aset produksi (`package.json:5-8`). Test Laravel memakai database MySQL khusus bernama `pendataan_rt_test`; pastikan config koneksinya mengarah ke database test yang aman sebelum menjalankan suite (`phpunit.xml:27-38`).
 
-```powershell
-php artisan queue:work
-```
+FastAPI berada di repository `fast-api/` terpisah. README-nya menjelaskan Python 3.12, install requirements, environment key, cache model, dan startup Uvicorn. Model YOLO tidak disimpan dalam Git; PaddleX mengunduh/caches model pengenal ketika disiapkan. Setiap worker memuat modelnya sendiri; perhatikan penggunaan memori dari command dua worker yang dicontohkan README FastAPI (`../fast-api/README.md:43-63`, `../fast-api/README.md:66-112`).
 
-## Pengujian dan pemeriksaan
+## Pengujian
 
-```powershell
-php artisan test
-vendor\bin\pint --test
-npm run build
-```
+- Laravel: `php artisan test`; tes database memakai MySQL `pendataan_rt_test` (`phpunit.xml:7-14`, `phpunit.xml:27-38`).
+- Frontend: `npm run build` (`package.json:5-8`).
+- FastAPI: `python -m pytest -q`, `python -m ruff check src tests scripts`, dan `python -m ruff format --check src tests scripts` (`../fast-api/README.md:182-188`).
 
-Suite pengujian memakai MySQL (`pendataan_rt_test`), bukan SQLite. Sesuaikan kredensial MySQL lingkungan lokal agar pengujian dapat terhubung ke database tersebut.
+Perintah-perintah tersebut adalah instruksi dari konfigurasi/repository; tidak dijalankan sebagai bagian penyusunan dokumentasi.
 
-## Dokumentasi API
+## Status pengembangan dan keterbatasan
 
-Endpoint JSON aplikasi bersifat internal, menggunakan sesi login dan perlindungan CSRF, serta bukan API publik. Dokumentasi OpenAPI lokal dibuat dengan Scramble; jangan menambahkan autentikasi Bearer atau JWT.
+- [TERVERIFIKASI] Modul yang tersedia: pengajuan pendataan dan layanan, pengelolaan dasar Penduduk/KK, notifikasi, ekspor penduduk/laporan, dan OCR.
+- [TIDAK DITEMUKAN] Halaman manajemen wilayah CRUD, halaman direktori akun, audit-log read-only/export, role Sekretaris, dan archive lifecycle KK tidak tampak pada rute yang diaudit (`routes/web.php:24-182`).
+- [TERVERIFIKASI] README FastAPI mencatat evaluasi OCR belum membuktikan akurasi: sampel SIM hanya menghasilkan satu field dan belum tersedia evaluasi ground-truth lapangan (`../fast-api/README.md:219-244`).
+- [TERVERIFIKASI] Timeout default masih 25 detik di Laravel dan FastAPI. Keinginan pemilik 30 detik belum tercermin pada default config (`config/ocr.php:5-11`, `../fast-api/src/ocr/config.py:11-20`).
 
-- Validasi input menggunakan Form Request.
-- Respons memakai `JsonResource`, `ResourceCollection`, atau bentuk respons yang dinyatakan jelas.
-- Ringkasan operasi berbahasa Indonesia dan mencantumkan kode requirement.
-- Dokumentasikan respons galat yang tidak dapat disimpulkan otomatis.
-- Gunakan tag `OCR`, `DataTables`, atau `Keamanan` sesuai kelompok endpoint.
-- Jangan memasukkan data pribadi nyata ke contoh; NIK ditampilkan dalam bentuk masking atau memakai nilai rekaan.
+## Konteks akademik
 
-Dokumentasi API tersedia di `/docs/api` dan `/docs/api.json` hanya pada lingkungan lokal dan pengujian. Operasi `POST /ocr/ekstrak` didokumentasikan dengan autentikasi sesi dan token CSRF.
+[ASUMSI - PERLU KONFIRMASI] Repository ini dipakai sebagai proyek skripsi berdasarkan keterangan pemilik; README sumber menyebut aplikasi pendataan warga RT (`README.md:1-5`). Rincian institusi, pembimbing, dan judul formal belum ditemukan di source yang ditinjau.
 
-## Struktur direktori
-
-```text
-app/
-  Enums/                 Enum domain
-  Http/Controllers/      Penerima request dan penghubung ke layanan/model
-  Http/Middleware/       Pemeriksaan autentikasi, peran, status akun, dan sesi
-  Http/Requests/         Validasi request yang memakai Form Request
-  Models/                Model Eloquent dan relasi domain
-  Notifications/         Notifikasi, termasuk reset kata sandi
-  Services/              Layanan autentikasi, kata sandi, audit, NIK, gambar, dan OCR
-config/                  Konfigurasi aplikasi
-database/
-  factories/             Factory untuk data pengujian
-  migrations/            Definisi skema
-  seeders/               Data awal/pengembangan
-resources/
-  css/ js/               Aset frontend
-  views/                 Halaman, layout, dan komponen Blade
-routes/                  Rute web dan console
-tests/                   Tes unit dan feature
-```
-
-## Panduan komponen
-
-- [Controllers](app/Http/Controllers/README.md) — request, validasi, dan alur fitur.
-- [Models](app/Models/README.md) — tabel domain, relasi Eloquent, dan casts.
-- [Services](app/Services/README.md) — operasi autentikasi, kata sandi, audit, dan penguncian NIK.
-- [Routes](routes/README.md) — URI, nama rute, middleware, dan controller tujuan.
-- [Resources](resources/README.md) — tampilan Blade, komponen, dan aset frontend.
+Dokumentasi teknis lengkap dimulai dari [indeks docs](docs/README.md).
