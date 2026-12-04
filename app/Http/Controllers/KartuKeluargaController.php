@@ -8,6 +8,7 @@ use App\Enums\JenisDokumen;
 use App\Enums\JenisPengajuan;
 use App\Enums\KategoriLog;
 use App\Enums\RoleKk;
+use App\Enums\RoleUser;
 use App\Enums\StatusPengajuan;
 use App\Models\DataUsulan;
 use App\Models\DokumenIdentitas;
@@ -202,6 +203,37 @@ class KartuKeluargaController extends Controller
         return redirect()->route('ketua-rt.kk.arsip')->with('status', 'KK berhasil diarsipkan. Data historis tetap tersimpan.');
     }
 
+    public function showAdmin(Request $request, KartuKeluarga $kartuKeluarga): View
+    {
+        $user = $request->user();
+        abort_unless($user instanceof User && in_array($user->role_user, [RoleUser::KetuaRT, RoleUser::Sekretaris], true), 403);
+
+        $kartuKeluarga->load([
+            'wilayah',
+            'anggota' => fn ($query) => $query->orderBy('role_kk')->orderBy('nama_lengkap'),
+            'kepalaKeluarga',
+        ]);
+
+        $daftarKk = $user->role_user === RoleUser::KetuaRT
+            ? KartuKeluarga::query()->whereKeyNot($kartuKeluarga->id_kk)->orderBy('nomor_kk')->get()
+            : collect();
+        $pengajuanAnggota = PengajuanPendataan::query()
+            ->where('id_kk_target', $kartuKeluarga->id_kk)
+            ->where('jenis_pengajuan', JenisPengajuan::TambahAnggota)
+            ->with('dataUsulan')
+            ->latest('tanggal_pengajuan')
+            ->limit(20)
+            ->get();
+
+        return view('kartu-keluarga.show', [
+            'kartuKeluarga' => $kartuKeluarga,
+            'daftarKk' => $daftarKk,
+            'pengajuanAnggota' => $pengajuanAnggota,
+            'isArchived' => false,
+            'isAdminView' => true,
+        ]);
+    }
+
     public function show(Request $request, KartuKeluarga $kartuKeluarga): View
     {
         $this->otorisasiKk($request, $kartuKeluarga);
@@ -229,6 +261,7 @@ class KartuKeluargaController extends Controller
             'daftarKk' => $daftarKk,
             'pengajuanAnggota' => $pengajuanAnggota,
             'isArchived' => false,
+            'isAdminView' => false,
         ]);
     }
 
@@ -336,7 +369,7 @@ class KartuKeluargaController extends Controller
         $notifikasiService->kirim(
             $request->user(),
             'Pengajuan anggota KK dikirim',
-            'Pengajuan penambahan anggota menunggu validasi Ketua RT.',
+            'Pengajuan penambahan anggota menunggu validasi petugas administrasi.',
             route('pendataan.status', $pengajuan),
             'anggota_kk_'.$pengajuan->id_pengajuan,
         );
@@ -351,7 +384,7 @@ class KartuKeluargaController extends Controller
             ->route($request->user()->role_user->value === 'KetuaRT'
                 ? 'ketua-rt.kk.show'
                 : 'warga.kk.show', $kartuKeluarga)
-            ->with('status', 'Pengajuan penambahan anggota berhasil dikirim. Menunggu validasi Ketua RT.');
+            ->with('status', 'Pengajuan penambahan anggota berhasil dikirim. Menunggu validasi petugas administrasi.');
     }
 
     public function keluarkanAnggota(Request $request, int $idKk, int $idPenduduk, AuditLogger $auditLogger): RedirectResponse

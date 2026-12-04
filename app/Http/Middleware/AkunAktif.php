@@ -25,15 +25,18 @@ class AkunAktif
         }
 
         $akunAktif = $pengguna->getAttribute('status_aktif') === StatusAkun::Aktif;
-        $wargaTerhubung = $pengguna->getAttribute('role_user') !== RoleUser::Warga
-            || $pengguna->id_penduduk !== null;
+        $perluPenduduk = in_array($pengguna->role_user, [RoleUser::Warga, RoleUser::Sekretaris], true);
+        $wargaTerhubung = ! $perluPenduduk || $pengguna->id_penduduk !== null;
+        $sesiSesuai = (int) $request->session()->get('session_version', 0) === $pengguna->session_version;
 
-        if (! $akunAktif || ! $wargaTerhubung) {
+        if (! $akunAktif || ! $wargaTerhubung || ! $sesiSesuai) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
 
-            $pesan = __('pendataan.akun_tidak_aktif', [], 'id');
+            $pesan = $sesiSesuai
+                ? __('pendataan.akun_tidak_aktif', [], 'id')
+                : 'Sesi berakhir karena hak akses akun berubah. Silakan masuk kembali.';
 
             if (Route::has('login')) {
                 return redirect()->route('login')->with('error', $pesan);

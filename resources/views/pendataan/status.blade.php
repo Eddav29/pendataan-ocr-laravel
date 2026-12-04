@@ -16,7 +16,7 @@
             <p class="text-sm font-semibold text-blue-700">{{ $pengajuan->nomor_registrasi }}</p>
             <h1 class="mt-2 text-2xl font-bold">Status Pengajuan: {{ $pengajuan->status->value }}</h1>
             <p class="mt-3 text-slate-600">
-                Pengajuan Anda belum menjadi data Penduduk permanen sampai disetujui oleh Ketua RT.
+                Pengajuan Anda belum menjadi data Penduduk permanen sampai disetujui oleh Ketua RT atau Sekretaris.
             </p>
 
             @if ($pengajuan->dataUsulan)
@@ -36,6 +36,9 @@
                             <li class="flex flex-col gap-1 px-4 py-3 text-sm sm:flex-row sm:justify-between">
                                 <span class="font-semibold">{{ $dokumen->jenis_dokumen->value }}</span>
                                 <span class="text-slate-500">{{ $dokumen->waktu_unggah->format('d/m/Y H:i') }}</span>
+                                @if (in_array(auth()->user()?->role_user, [\App\Enums\RoleUser::KetuaRT, \App\Enums\RoleUser::Sekretaris], true))
+                                    <a href="{{ route('ketua-rt.pengajuan.dokumen', [$pengajuan->id_pengajuan, $dokumen->id_dokumen]) }}" class="font-semibold text-blue-700 hover:underline">Unduh dokumen</a>
+                                @endif
                             </li>
                         @endforeach
                     </ul>

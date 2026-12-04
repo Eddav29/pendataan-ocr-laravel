@@ -28,6 +28,7 @@ class LoginController extends Controller
         );
 
         $request->session()->regenerate();
+        $request->session()->put('session_version', $user->session_version);
 
         if ($autentikasi->kataSandiAwalMasihDipakai($user, (string) $request->validated('password'))) {
             $request->session()->put('wajib_ganti_kata_sandi', true);

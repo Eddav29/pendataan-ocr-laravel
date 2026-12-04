@@ -133,19 +133,23 @@ const updateFilterChips = (table) => {
     chips.hidden = active.length === 0;
 };
 
-const renderPenduduk = (row, term = '') => [
-    highlight(row.no, term),
-    `<div><div class="font-semibold text-[#1E293B]">${highlight(row.nama, term)}</div><div class="text-xs text-[#64748B]">${highlight(row.jenis_kelamin, term)}${row.umur ? ` · ${highlight(row.umur, term)} tahun` : ''}</div></div>`,
-    `<span class="font-mono tabular-nums">${highlight(row.nik, term)}</span>`,
-    `<span class="font-mono tabular-nums">${highlight(row.nomor_kk, term)}</span>`,
-    `<span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${row.status_hunian === 'Tetap' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}">${highlight(row.status_hunian, term)}</span>`,
-    highlight(row.status_kk === 'KepalaKeluarga' ? 'Kepala keluarga' : row.status_kk, term),
-    `<div class="flex items-center justify-center gap-1" data-row-actions>
-        <a href="${escapeHtml(row.detail_url)}" title="Detail" aria-label="Lihat detail ${text(row.nama)}" class="inline-flex size-9 items-center justify-center rounded-lg text-[#64748B] hover:border hover:border-[#E2E8F0] hover:bg-[#EAF2F8] hover:text-[#0B4677] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]">${icons.detail}</a>
-        <a href="${escapeHtml(row.edit_url)}" title="Edit" aria-label="Edit ${text(row.nama)}" class="inline-flex size-9 items-center justify-center rounded-lg text-[#64748B] hover:border hover:border-[#E2E8F0] hover:bg-[#EAF2F8] hover:text-[#0B4677] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]">${icons.edit}</a>
-        <button type="button" data-delete-button data-delete-url="${escapeHtml(row.delete_url)}" title="Hapus" aria-label="Hapus ${text(row.nama)}" class="inline-flex size-9 items-center justify-center rounded-lg text-[#64748B] hover:border hover:border-red-200 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500">${icons.delete}</button>
-    </div>`,
-];
+const renderPenduduk = (row, term = '') => {
+    let actions = `<a href="${escapeHtml(row.detail_url)}" title="Detail" aria-label="Lihat detail ${text(row.nama)}" class="inline-flex size-9 items-center justify-center rounded-lg text-[#64748B] hover:border hover:border-[#E2E8F0] hover:bg-[#EAF2F8] hover:text-[#0B4677] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]">${icons.detail}</a>`;
+    if (row.can_manage) {
+        actions += `<a href="${escapeHtml(row.edit_url)}" title="Edit" aria-label="Edit ${text(row.nama)}" class="inline-flex size-9 items-center justify-center rounded-lg text-[#64748B] hover:border hover:border-[#E2E8F0] hover:bg-[#EAF2F8] hover:text-[#0B4677] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]">${icons.edit}</a>
+            <button type="button" data-delete-button data-delete-url="${escapeHtml(row.delete_url)}" title="Hapus" aria-label="Hapus ${text(row.nama)}" class="inline-flex size-9 items-center justify-center rounded-lg text-[#64748B] hover:border hover:border-red-200 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500">${icons.delete}</button>`;
+    }
+
+    return [
+        highlight(row.no, term),
+        `<div><div class="font-semibold text-[#1E293B]">${highlight(row.nama, term)}</div><div class="text-xs text-[#64748B]">${highlight(row.jenis_kelamin, term)}${row.umur ? ` · ${highlight(row.umur, term)} tahun` : ''}</div></div>`,
+        `<span class="font-mono tabular-nums">${highlight(row.nik, term)}</span>`,
+        `<span class="font-mono tabular-nums">${highlight(row.nomor_kk, term)}</span>`,
+        `<span class="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${row.status_hunian === 'Tetap' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-800'}">${highlight(row.status_hunian, term)}</span>`,
+        highlight(row.status_kk === 'KepalaKeluarga' ? 'Kepala keluarga' : row.status_kk, term),
+        `<div class="flex items-center justify-center gap-1" data-row-actions>${actions}</div>`,
+    ];
+};
 
 const renderKk = (row, term = '') => [
     highlight(row.no, term), linkHtml(row.detail_url, highlight(row.nomor_kk, term)), highlight(row.kepala_keluarga, term),

@@ -9,6 +9,7 @@ use App\Enums\RoleUser;
 use App\Enums\StatusAkun;
 use App\Enums\StatusPengajuan;
 use App\Models\DataUsulan;
+use App\Models\DokumenIdentitas;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
 use App\Models\PengajuanPendataan;
@@ -23,8 +24,10 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PendataanController extends Controller
 {
@@ -219,14 +222,11 @@ class PendataanController extends Controller
             ->with('success', 'Pengajuan pendataan berhasil dikirim dan menunggu validasi Ketua RT.');
     }
 
-    public function status(PengajuanPendataan $pengajuan): View
+    public function status(PengajuanPendataan $pengajuan, AuditLogger $auditLogger): View
     {
         $user = auth()->user();
-        abort_unless(
-            auth()->id() === $pengajuan->id_user
-                || $user?->role_user->value === 'KetuaRT',
-            403,
-        );
+        $pengelola = in_array($user?->role_user, [RoleUser::KetuaRT, RoleUser::Sekretaris], true);
+        abort_unless(auth()->id() === $pengajuan->id_user || $pengelola, 403);
 
         $pengajuan->load([
             'dataUsulan',
@@ -236,12 +236,50 @@ class PendataanController extends Controller
             'revisi.validator',
         ]);
 
+        if ($user instanceof User && $user->role_user === RoleUser::Sekretaris) {
+            $auditLogger->catat(
+                KategoriLog::Keamanan,
+                'sekretaris.melihat_pengajuan_pendataan',
+                'PengajuanPendataan',
+                $pengajuan->id_pengajuan,
+                nilaiBaru: ['hasil' => 'akses_diberikan'],
+                aktor: $user,
+            );
+        }
+
         return view('pendataan.status', ['pengajuan' => $pengajuan]);
+    }
+
+    public function unduhDokumen(Request $request, int $idPengajuan, int $idDokumen, AuditLogger $auditLogger): StreamedResponse
+    {
+        $aktor = $request->user();
+        abort_unless($aktor instanceof User && in_array($aktor->role_user, [RoleUser::KetuaRT, RoleUser::Sekretaris], true), 403);
+
+        $pengajuan = PengajuanPendataan::query()->findOrFail($idPengajuan);
+        $dokumen = DokumenIdentitas::query()
+            ->where('id_pengajuan', $pengajuan->id_pengajuan)
+            ->whereKey($idDokumen)
+            ->firstOrFail();
+        abort_unless(Storage::disk('identitas')->exists($dokumen->lokasi_berkas), 404);
+
+        $auditLogger->catat(
+            KategoriLog::Keamanan,
+            'dokumen_identitas.diunduh',
+            'DokumenIdentitas',
+            $dokumen->id_dokumen,
+            nilaiBaru: [
+                'id_pengajuan' => $pengajuan->id_pengajuan,
+                'jenis_dokumen' => $dokumen->jenis_dokumen->value,
+            ],
+            aktor: $aktor,
+        );
+
+        return Storage::disk('identitas')->download($dokumen->lokasi_berkas);
     }
 
     public function approve(PengajuanPendataan $pengajuan, NikGuard $nikGuard, AuditLogger $auditLogger, NotifikasiService $notifikasiService): RedirectResponse
     {
-        abort_unless(auth()->user()?->role_user->value === 'KetuaRT', 403);
+        abort_unless(in_array(auth()->user()?->role_user, [RoleUser::KetuaRT, RoleUser::Sekretaris], true), 403);
 
         try {
             DB::transaction(function () use ($pengajuan, $nikGuard, $auditLogger): void {
@@ -250,6 +288,7 @@ class PendataanController extends Controller
                     ->lockForUpdate()
                     ->firstOrFail();
 
+                abort_unless($pengajuanTerkunci->id_user !== auth()->id(), 403);
                 abort_unless(in_array($pengajuanTerkunci->status->value, [
                     StatusPengajuan::Pending->value,
                     StatusPengajuan::Revisi->value,
@@ -352,7 +391,7 @@ class PendataanController extends Controller
 
     public function requestRevision(PengajuanPendataan $pengajuan, Request $request, AuditLogger $auditLogger, NotifikasiService $notifikasiService): RedirectResponse
     {
-        abort_unless(auth()->user()?->role_user->value === 'KetuaRT', 403);
+        abort_unless(in_array(auth()->user()?->role_user, [RoleUser::KetuaRT, RoleUser::Sekretaris], true), 403);
 
         $validated = $request->validate([
             'catatan_revisi' => ['required', 'string', 'max:2000'],
@@ -363,6 +402,7 @@ class PendataanController extends Controller
                 ->whereKey($pengajuan->id_pengajuan)
                 ->lockForUpdate()
                 ->firstOrFail();
+            abort_unless($pengajuanTerkunci->id_user !== auth()->id(), 403);
             abort_unless($pengajuanTerkunci->status === StatusPengajuan::Pending, 422);
 
             $sebelum = $pengajuanTerkunci->dataUsulan?->only([
@@ -401,7 +441,7 @@ class PendataanController extends Controller
         $notifikasiService->kirim(
             $pengajuan->pembuat,
             'Pengajuan pendataan memerlukan revisi',
-            'Ketua RT meminta perbaikan pada pengajuan Anda.',
+            'Petugas administrasi meminta perbaikan pada pengajuan Anda.',
             route('pendataan.status', $pengajuan),
             'pendataan_revisi_'.$pengajuan->id_pengajuan,
         );
@@ -411,7 +451,7 @@ class PendataanController extends Controller
 
     public function reject(PengajuanPendataan $pengajuan, Request $request, AuditLogger $auditLogger, NotifikasiService $notifikasiService): RedirectResponse
     {
-        abort_unless(auth()->user()?->role_user->value === 'KetuaRT', 403);
+        abort_unless(in_array(auth()->user()?->role_user, [RoleUser::KetuaRT, RoleUser::Sekretaris], true), 403);
 
         $validated = $request->validate([
             'alasan_penolakan' => ['required', 'string', 'max:2000'],
@@ -422,6 +462,7 @@ class PendataanController extends Controller
                 ->whereKey($pengajuan->id_pengajuan)
                 ->lockForUpdate()
                 ->firstOrFail();
+            abort_unless($pengajuanTerkunci->id_user !== auth()->id(), 403);
             abort_unless(in_array($pengajuanTerkunci->status->value, [
                 StatusPengajuan::Pending->value,
                 StatusPengajuan::Revisi->value,

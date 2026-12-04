@@ -20,6 +20,7 @@ class UserFactory extends Factory
             'password_hash' => 'password',
             'role_user' => RoleUser::Warga,
             'status_aktif' => StatusAkun::Aktif,
+            'session_version' => 0,
             'id_penduduk' => null,
         ];
     }
@@ -27,6 +28,11 @@ class UserFactory extends Factory
     public function ketuaRt(): static
     {
         return $this->state(fn (array $attributes) => ['role_user' => RoleUser::KetuaRT]);
+    }
+
+    public function sekretaris(): static
+    {
+        return $this->state(fn (array $attributes) => ['role_user' => RoleUser::Sekretaris]);
     }
 
     public function menungguVerifikasi(): static

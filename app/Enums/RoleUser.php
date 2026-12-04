@@ -8,12 +8,13 @@ enum RoleUser: string
 {
     case Warga = 'Warga';
     case KetuaRT = 'KetuaRT';
+    case Sekretaris = 'Sekretaris';
 
     public function rutaBeranda(): string
     {
         return match ($this) {
             self::Warga => 'warga.dashboard',
-            self::KetuaRT => 'ketua-rt.dashboard',
+            self::KetuaRT, self::Sekretaris => 'ketua-rt.dashboard',
         };
     }
 }

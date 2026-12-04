@@ -17,6 +17,7 @@ use Illuminate\Notifications\Notifiable;
 /**
  * @property RoleUser $role_user
  * @property StatusAkun $status_aktif
+ * @property int $session_version
  *
  * @use HasFactory<UserFactory>
  */
@@ -48,6 +49,7 @@ class User extends Authenticatable
             'password_hash' => 'hashed',
             'role_user' => RoleUser::class,
             'status_aktif' => StatusAkun::class,
+            'session_version' => 'integer',
         ];
     }
 

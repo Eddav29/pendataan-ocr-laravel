@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\KetuaRt;
 
+use App\Enums\RoleUser;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\KetuaRt\KartuKeluargaTableRequest;
 use App\Http\Requests\KetuaRt\LayananAdministrasiTableRequest;
@@ -120,10 +121,10 @@ class DashboardController extends Controller
             $filters['cari'] = $filters['search']['value'] ?? ($filters['cari'] ?? null);
 
             return $query->queries($filters);
-        }, static function (Penduduk $penduduk, int $nomor): array {
+        }, function (Penduduk $penduduk, int $nomor) use ($request): array {
             $nomorKk = $penduduk->kartuKeluarga?->nomor_kk;
 
-            return [
+            $baris = [
                 'no' => $nomor,
                 'id' => $penduduk->id_penduduk,
                 'nama' => $penduduk->nama_lengkap,
@@ -135,9 +136,15 @@ class DashboardController extends Controller
                 'tanggal_pendataan' => $penduduk->created_at?->format('d-m-Y'),
                 'umur' => $penduduk->tanggal_lahir?->age,
                 'detail_url' => route('ketua-rt.penduduk.show', $penduduk),
-                'edit_url' => route('ketua-rt.penduduk.edit', $penduduk),
-                'delete_url' => route('ketua-rt.penduduk.destroy', $penduduk),
+                'can_manage' => $request->user()?->role_user === RoleUser::KetuaRT,
             ];
+
+            if ($baris['can_manage']) {
+                $baris['edit_url'] = route('ketua-rt.penduduk.edit', $penduduk);
+                $baris['delete_url'] = route('ketua-rt.penduduk.destroy', $penduduk);
+            }
+
+            return $baris;
         });
 
         return response()->json($payload);

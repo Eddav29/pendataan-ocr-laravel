@@ -65,11 +65,20 @@
             'aktif' => request()->routeIs('ketua-rt.audit.*'),
         ],
     ];
+    if (auth()->user()?->role_user === \App\Enums\RoleUser::KetuaRT) {
+        $navItems[] = [
+            'label' => 'Manajemen Sekretaris',
+            'label_singkat' => 'Sekretaris',
+            'ikon' => 'user',
+            'href' => route('ketua-rt.sekretaris.index'),
+            'aktif' => request()->routeIs('ketua-rt.sekretaris.*'),
+        ];
+    }
 @endphp
 
 <x-layouts.dashboard-shell
     :title="trim($__env->yieldContent('title', __('pendataan.ui.dashboard', [], 'id')))"
-    :role-label="__('pendataan.ui.ketua_rt', [], 'id')"
+    :role-label="auth()->user()?->role_user === \App\Enums\RoleUser::Sekretaris ? 'Sekretaris' : __('pendataan.ui.ketua_rt', [], 'id')"
     home-route="ketua-rt.dashboard"
     :user="$user ?? auth()->user()"
     :nav-items="$navItems"

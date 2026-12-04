@@ -13,6 +13,7 @@ use App\Http\Controllers\KetuaRt\AuditAktivitasController;
 use App\Http\Controllers\KetuaRt\DashboardController as KetuaRtDashboardController;
 use App\Http\Controllers\KetuaRt\LaporanController as KetuaRtLaporanController;
 use App\Http\Controllers\KetuaRt\LayananAdministrasiController as KetuaRtLayananController;
+use App\Http\Controllers\KetuaRt\SekretarisController;
 use App\Http\Controllers\KetuaRt\WilayahController as KetuaRtWilayahController;
 use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\PendataanController;
@@ -114,9 +115,19 @@ Route::middleware(['auth', 'akun.aktif', 'peran:Warga', 'sandi.awal'])->group(fu
         ->name('warga.layanan.dokumen');
 });
 Route::get('/ketua-rt/dashboard', [KetuaRtDashboardController::class, 'index'])
-    ->middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])
+    ->middleware(['auth', 'akun.aktif', 'peran:KetuaRT,Sekretaris', 'sandi.awal'])
     ->name('ketua-rt.dashboard');
-Route::middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])->group(function (): void {
+Route::middleware(['auth', 'akun.aktif', 'peran:KetuaRT,Sekretaris', 'sandi.awal'])->group(function (): void {
+    Route::get('/ketua-rt/sekretaris', [SekretarisController::class, 'index'])
+        ->middleware('peran:KetuaRT')
+        ->name('ketua-rt.sekretaris.index');
+    Route::post('/ketua-rt/sekretaris', [SekretarisController::class, 'store'])
+        ->middleware('peran:KetuaRT')
+        ->name('ketua-rt.sekretaris.store');
+    Route::delete('/ketua-rt/sekretaris/{idUser}', [SekretarisController::class, 'destroy'])
+        ->whereNumber('idUser')
+        ->middleware('peran:KetuaRT')
+        ->name('ketua-rt.sekretaris.destroy');
     Route::get('/ketua-rt/akun', [AkunController::class, 'index'])
         ->name('ketua-rt.akun.index');
     Route::get('/ketua-rt/akun/{idUser}', [AkunController::class, 'show'])
@@ -125,15 +136,19 @@ Route::middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])->group(
     Route::get('/ketua-rt/wilayah', [KetuaRtWilayahController::class, 'index'])
         ->name('ketua-rt.wilayah.index');
     Route::post('/ketua-rt/wilayah', [KetuaRtWilayahController::class, 'store'])
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.wilayah.store');
     Route::get('/ketua-rt/wilayah/{wilayah:id_wilayah}/edit', [KetuaRtWilayahController::class, 'edit'])
         ->whereNumber('wilayah')
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.wilayah.edit');
     Route::put('/ketua-rt/wilayah/{wilayah:id_wilayah}', [KetuaRtWilayahController::class, 'update'])
         ->whereNumber('wilayah')
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.wilayah.update');
     Route::delete('/ketua-rt/wilayah/{wilayah:id_wilayah}', [KetuaRtWilayahController::class, 'destroy'])
         ->whereNumber('wilayah')
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.wilayah.destroy');
     Route::get('/ketua-rt/audit', [AuditAktivitasController::class, 'index'])
         ->name('ketua-rt.audit.index');
@@ -146,29 +161,40 @@ Route::middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])->group(
         ->name('ketua-rt.kk.data');
     Route::get('/ketua-rt/pengajuan/data', [KetuaRtDashboardController::class, 'pengajuanPendataanData'])
         ->name('ketua-rt.pengajuan.data');
+    Route::get('/ketua-rt/pengajuan/{idPengajuan}/dokumen/{idDokumen}', [PendataanController::class, 'unduhDokumen'])
+        ->whereNumber('idPengajuan')
+        ->whereNumber('idDokumen')
+        ->name('ketua-rt.pengajuan.dokumen');
     Route::get('/ketua-rt/layanan/data', [KetuaRtDashboardController::class, 'layananAdministrasiData'])
         ->name('ketua-rt.layanan.data');
     Route::get('/ketua-rt/penduduk/tambah', [KetuaRtDashboardController::class, 'createPenduduk'])
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.penduduk.create');
     Route::post('/ketua-rt/penduduk', [KetuaRtDashboardController::class, 'storePenduduk'])
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.penduduk.store');
     Route::get('/ketua-rt/penduduk/{penduduk:id_penduduk}', [KetuaRtDashboardController::class, 'showPenduduk'])
         ->whereNumber('penduduk')
         ->name('ketua-rt.penduduk.show');
     Route::get('/ketua-rt/penduduk/{penduduk:id_penduduk}/edit', [KetuaRtDashboardController::class, 'editPenduduk'])
         ->whereNumber('penduduk')
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.penduduk.edit');
     Route::put('/ketua-rt/penduduk/{penduduk:id_penduduk}', [KetuaRtDashboardController::class, 'updatePenduduk'])
         ->whereNumber('penduduk')
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.penduduk.update');
     Route::delete('/ketua-rt/penduduk/{penduduk:id_penduduk}', [KetuaRtDashboardController::class, 'destroyPenduduk'])
         ->whereNumber('penduduk')
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.penduduk.destroy');
     Route::get('/ketua-rt/penduduk/export.csv', [KetuaRtDashboardController::class, 'exportPenduduk'])
         ->name('ketua-rt.penduduk.export');
     Route::get('/ketua-rt/kk/tambah', [KartuKeluargaController::class, 'create'])
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.kk.create');
     Route::post('/ketua-rt/kk', [KartuKeluargaController::class, 'store'])
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.kk.store');
     Route::get('/ketua-rt/kk/arsip', [KartuKeluargaController::class, 'arsip'])
         ->name('ketua-rt.kk.arsip');
@@ -177,21 +203,28 @@ Route::middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])->group(
         ->name('ketua-rt.kk.arsip.show');
     Route::put('/ketua-rt/kk/{idKk}/nomor', [KartuKeluargaController::class, 'updateNomor'])
         ->whereNumber('idKk')
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.kk.nomor.update');
     Route::delete('/ketua-rt/kk/{idKk}/arsip', [KartuKeluargaController::class, 'archive'])
         ->whereNumber('idKk')
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.kk.archive');
-    Route::get('/ketua-rt/kk/{kartuKeluarga:id_kk}', [KartuKeluargaController::class, 'show'])
+    Route::get('/ketua-rt/kk/{kartuKeluarga:id_kk}', [KartuKeluargaController::class, 'showAdmin'])
         ->name('ketua-rt.kk.show');
     Route::get('/ketua-rt/kk/{kartuKeluarga:id_kk}/anggota/tambah', [KartuKeluargaController::class, 'createAnggota'])
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.kk.anggota.create');
     Route::post('/ketua-rt/kk/{kartuKeluarga:id_kk}/anggota', [KartuKeluargaController::class, 'storeAnggota'])
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.kk.anggota.store');
     Route::post('/ketua-rt/kk/{idKk}/anggota/{idPenduduk}/keluarkan', [KartuKeluargaController::class, 'keluarkanAnggota'])
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.kk.anggota.keluarkan');
     Route::post('/ketua-rt/kk/{idKk}/anggota/{idPenduduk}/pindahkan', [KartuKeluargaController::class, 'pindahkanAnggota'])
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.kk.anggota.pindahkan');
     Route::post('/ketua-rt/kk/{idKk}/anggota/{idPenduduk}/kepala', [KartuKeluargaController::class, 'tetapkanKepala'])
+        ->middleware('peran:KetuaRT')
         ->name('ketua-rt.kk.anggota.kepala');
     Route::get('/ketua-rt/layanan', [KetuaRtLayananController::class, 'index'])
         ->name('ketua-rt.layanan.index');

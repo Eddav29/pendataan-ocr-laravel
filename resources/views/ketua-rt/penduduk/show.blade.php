@@ -11,7 +11,9 @@
                 <p class="mt-1 font-mono text-sm text-[#64748B]">NIK {{ \App\Support\Masker::nik($penduduk->nik) }}</p>
             </div>
             <div class="flex flex-wrap gap-2">
-                <a href="{{ route('ketua-rt.penduduk.edit', $penduduk) }}" class="inline-flex min-h-10 items-center rounded-xl bg-[#0B4677] px-4 text-sm font-bold text-white">Edit</a>
+                @if (auth()->user()?->role_user === \App\Enums\RoleUser::KetuaRT)
+                    <a href="{{ route('ketua-rt.penduduk.edit', $penduduk) }}" class="inline-flex min-h-10 items-center rounded-xl bg-[#0B4677] px-4 text-sm font-bold text-white">Edit</a>
+                @endif
                 <a href="{{ route('ketua-rt.dashboard', ['bagian' => 'penduduk']) }}" class="inline-flex min-h-10 items-center rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold text-[#0B4677]">Kembali</a>
             </div>
         </div>

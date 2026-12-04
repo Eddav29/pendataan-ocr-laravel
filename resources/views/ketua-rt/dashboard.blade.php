@@ -11,12 +11,14 @@
             <p class="mt-1 text-sm text-[#64748B]">Tinjau pengajuan warga, pantau data penduduk, dan kelola kartu keluarga RT 07 RW 06.</p>
         </div>
         <div class="flex shrink-0 flex-wrap items-center gap-2">
-            <a
-                href="{{ route('pendataan.create') }}"
-                class="inline-flex min-h-11 items-center rounded-xl bg-[#0B4677] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#12385A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]"
-            >
-                Input Pendataan
-            </a>
+            @if (auth()->user()?->role_user !== \App\Enums\RoleUser::Sekretaris)
+                <a
+                    href="{{ route('pendataan.create') }}"
+                    class="inline-flex min-h-11 items-center rounded-xl bg-[#0B4677] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#12385A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]"
+                >
+                    Input Pendataan
+                </a>
+            @endif
         </div>
     </section>
 
@@ -102,7 +104,9 @@
                     <h2 id="judul-penduduk-rt" class="text-lg font-bold text-[#1E293B]">Data Penduduk</h2>
                     <p class="mt-1 text-sm text-[#64748B]">Pencarian dan filter diproses di server. NIK dan nomor KK selalu disamarkan.</p>
                 </div>
-                <a href="{{ route('ketua-rt.penduduk.create') }}" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#0B4677] px-4 text-sm font-bold text-white hover:bg-[#12385A]">Tambah Penduduk</a>
+                @if (auth()->user()?->role_user === \App\Enums\RoleUser::KetuaRT)
+                    <a href="{{ route('ketua-rt.penduduk.create') }}" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#0B4677] px-4 text-sm font-bold text-white hover:bg-[#12385A]">Tambah Penduduk</a>
+                @endif
             </div>
             <div class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:px-6" data-datatable-toolbar>
                 <label class="relative min-w-0 flex-1"><span class="sr-only">Cari penduduk</span><span class="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#64748B]">⌕</span><input type="search" data-datatable-search value="{{ $pendudukFilter['cari'] ?? '' }}" placeholder="Cari nama, NIK, atau nomor KK…" class="min-h-10 w-full rounded-xl border border-[#E2E8F0] py-2 pl-9 pr-3 text-sm focus:border-[#0B4677] focus:outline-none focus:ring-2 focus:ring-[#0B4677]/20"></label>
@@ -221,7 +225,7 @@
                                             <td class="px-4 py-3 font-mono tabular-nums text-[#64748B]">{{ $nomorKk ? substr($nomorKk, 0, 4).str_repeat('*', max(0, strlen($nomorKk) - 4)) : '—' }}</td>
                                             <td class="px-4 py-3"><span class="inline-flex rounded-full bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">{{ $warga->status_hunian?->value ?? '—' }}</span></td>
                                             <td class="px-4 py-3">{{ $warga->role_kk?->value === 'KepalaKeluarga' ? 'Kepala keluarga' : ($warga->role_kk?->value ?? '—') }}</td>
-                                            <td class="px-4 py-3"><div class="flex items-center justify-center gap-1"><a href="{{ route('ketua-rt.penduduk.show', $warga) }}" class="font-semibold text-[#0B4677] hover:underline">Detail</a><a href="{{ route('ketua-rt.penduduk.edit', $warga) }}" class="font-semibold text-[#0B4677] hover:underline">Edit</a></div></td>
+                                            <td class="px-4 py-3"><div class="flex items-center justify-center gap-1"><a href="{{ route('ketua-rt.penduduk.show', $warga) }}" class="font-semibold text-[#0B4677] hover:underline">Detail</a>@if (auth()->user()?->role_user === \App\Enums\RoleUser::KetuaRT)<a href="{{ route('ketua-rt.penduduk.edit', $warga) }}" class="font-semibold text-[#0B4677] hover:underline">Edit</a>@endif</div></td>
                                         </tr>
                                     @empty
                                         <tr><td colspan="7" class="px-4 py-8 text-center text-sm text-[#64748B]">Belum ada data penduduk.</td></tr>
@@ -255,7 +259,7 @@
         <section aria-labelledby="judul-kk-rt" data-datatable-shell class="overflow-hidden rounded-2xl border border-[#E2E8F0] bg-white shadow-sm">
             <div class="flex flex-col gap-3 border-b border-[#E2E8F0] px-5 py-5 sm:flex-row sm:items-end sm:justify-between sm:px-6">
                 <div><h2 id="judul-kk-rt" class="text-lg font-bold text-[#1E293B]">Kartu Keluarga</h2><p class="mt-1 text-sm text-[#64748B]">Kelola dan telusuri Kartu Keluarga berdasarkan wilayah dan anggota.</p></div>
-                <div class="flex flex-wrap gap-2"><a href="{{ route('ketua-rt.kk.create') }}" class="inline-flex min-h-10 items-center rounded-xl bg-[#0B4677] px-4 text-sm font-bold text-white">Buat KK</a><a href="{{ route('ketua-rt.kk.arsip') }}" class="inline-flex min-h-10 items-center rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold text-[#0B4677]">Lihat arsip</a></div>
+                <div class="flex flex-wrap gap-2">@if (auth()->user()?->role_user === \App\Enums\RoleUser::KetuaRT)<a href="{{ route('ketua-rt.kk.create') }}" class="inline-flex min-h-10 items-center rounded-xl bg-[#0B4677] px-4 text-sm font-bold text-white">Buat KK</a>@endif<a href="{{ route('ketua-rt.kk.arsip') }}" class="inline-flex min-h-10 items-center rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold text-[#0B4677]">Lihat arsip</a></div>
             </div>
             <div class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:px-6">
                 <label class="relative min-w-0 flex-1"><span class="sr-only">Cari Kartu Keluarga</span><input type="search" data-datatable-search value="{{ request('cari') }}" placeholder="Cari nomor KK, kepala keluarga, atau anggota…" class="min-h-10 w-full rounded-xl border border-[#E2E8F0] px-3 text-sm focus:border-[#0B4677] focus:outline-none focus:ring-2 focus:ring-[#0B4677]/20"></label>

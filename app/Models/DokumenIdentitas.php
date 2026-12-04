@@ -6,6 +6,9 @@ use App\Enums\JenisDokumen;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
+/**
+ * @property JenisDokumen $jenis_dokumen
+ */
 class DokumenIdentitas extends Model
 {
     protected $table = 'dokumen_identitas';

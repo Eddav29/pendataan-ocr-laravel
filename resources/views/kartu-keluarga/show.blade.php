@@ -1,9 +1,10 @@
-@extends(auth()->user()?->role_user->value === 'KetuaRT' ? 'layouts.ketua-rt' : 'layouts.warga')
+@extends(in_array(auth()->user()?->role_user, [\App\Enums\RoleUser::KetuaRT, \App\Enums\RoleUser::Sekretaris], true) ? 'layouts.ketua-rt' : 'layouts.warga')
 
 @section('title', 'Detail Kartu Keluarga')
 
 @section('content')
-    @php($isKetua = auth()->user()?->role_user->value === 'KetuaRT')
+    @php($isKetua = auth()->user()?->role_user === \App\Enums\RoleUser::KetuaRT)
+    @php($isSecretaryAdminView = auth()->user()?->role_user === \App\Enums\RoleUser::Sekretaris && ($isAdminView ?? false))
     @php($isArchived = $isArchived ?? false)
     <section class="space-y-5">
         <div class="flex flex-col gap-3 border-b border-[#E2E8F0] pb-5 sm:flex-row sm:items-end sm:justify-between">
@@ -23,7 +24,7 @@
                 <a href="{{ route('ketua-rt.kk.anggota.create', $kartuKeluarga) }}" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0B4677] px-4 text-sm font-bold text-white hover:bg-[#12385A]">
                     Tambah Anggota
                 </a>
-            @else
+            @elseif (! $isSecretaryAdminView)
                 <a href="{{ route('warga.kk.anggota.create', $kartuKeluarga) }}" class="inline-flex min-h-11 items-center justify-center rounded-xl bg-[#0B4677] px-4 text-sm font-bold text-white hover:bg-[#12385A]">
                     Ajukan Anggota Baru
                 </a>

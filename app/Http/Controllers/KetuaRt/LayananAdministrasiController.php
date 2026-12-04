@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\KetuaRt;
 
 use App\Enums\KategoriLog;
+use App\Enums\RoleUser;
 use App\Enums\StatusLayanan;
 use App\Http\Controllers\Controller;
 use App\Models\DokumenLayanan;
@@ -81,7 +82,7 @@ class LayananAdministrasiController extends Controller
         AuditLogger $auditLogger,
         NotifikasiService $notifikasiService,
     ): RedirectResponse {
-        abort_unless($request->user()?->role_user->value === 'KetuaRT', 403);
+        abort_unless(in_array($request->user()?->role_user, [RoleUser::KetuaRT, RoleUser::Sekretaris], true), 403);
 
         DB::transaction(function () use ($pengajuan, $request, $auditLogger): void {
             $pengajuanTerkunci = PengajuanLayanan::query()
@@ -89,6 +90,7 @@ class LayananAdministrasiController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            abort_unless($pengajuanTerkunci->id_pemohon !== $request->user()->id_user, 403);
             abort_unless($pengajuanTerkunci->status === StatusLayanan::Pending, 422);
 
             $pengajuanTerkunci->update([
@@ -100,7 +102,7 @@ class LayananAdministrasiController extends Controller
                 'id_pengajuan_layanan' => $pengajuanTerkunci->id_pengajuan_layanan,
                 'id_user' => $request->user()->id_user,
                 'status' => StatusLayanan::Diproses,
-                'catatan' => 'Pengajuan mulai diproses oleh Ketua RT.',
+                'catatan' => 'Pengajuan mulai diproses oleh petugas administrasi.',
                 'waktu' => now(),
             ]);
 
@@ -117,7 +119,7 @@ class LayananAdministrasiController extends Controller
         $notifikasiService->kirim(
             $pengajuan->pemohon,
             'Pengajuan layanan sedang diproses',
-            'Ketua RT telah mulai memproses pengajuan layanan Anda.',
+            'Petugas administrasi telah mulai memproses pengajuan layanan Anda.',
             route('warga.layanan.show', $pengajuan),
             'layanan_diproses_'.$pengajuan->id_pengajuan_layanan,
         );
@@ -131,7 +133,7 @@ class LayananAdministrasiController extends Controller
         AuditLogger $auditLogger,
         NotifikasiService $notifikasiService,
     ): RedirectResponse {
-        abort_unless($request->user()?->role_user->value === 'KetuaRT', 403);
+        abort_unless(in_array($request->user()?->role_user, [RoleUser::KetuaRT, RoleUser::Sekretaris], true), 403);
 
         $validated = $request->validate([
             'catatan_revisi' => ['required', 'string', 'max:2000'],
@@ -143,6 +145,7 @@ class LayananAdministrasiController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            abort_unless($pengajuanTerkunci->id_pemohon !== $request->user()->id_user, 403);
             abort_unless(in_array($pengajuanTerkunci->status, [
                 StatusLayanan::Pending,
                 StatusLayanan::Diproses,
@@ -175,7 +178,7 @@ class LayananAdministrasiController extends Controller
         $notifikasiService->kirim(
             $pengajuan->pemohon,
             'Pengajuan layanan memerlukan revisi',
-            'Ketua RT meminta perbaikan pada pengajuan layanan Anda.',
+            'Petugas administrasi meminta perbaikan pada pengajuan layanan Anda.',
             route('warga.layanan.show', $pengajuan),
             'layanan_revisi_'.$pengajuan->id_pengajuan_layanan,
         );
@@ -189,7 +192,7 @@ class LayananAdministrasiController extends Controller
         AuditLogger $auditLogger,
         NotifikasiService $notifikasiService,
     ): RedirectResponse {
-        abort_unless($request->user()?->role_user->value === 'KetuaRT', 403);
+        abort_unless(in_array($request->user()?->role_user, [RoleUser::KetuaRT, RoleUser::Sekretaris], true), 403);
 
         $validated = $request->validate([
             'alasan_penolakan' => ['required', 'string', 'max:2000'],
@@ -201,6 +204,7 @@ class LayananAdministrasiController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            abort_unless($pengajuanTerkunci->id_pemohon !== $request->user()->id_user, 403);
             abort_unless(in_array($pengajuanTerkunci->status, [
                 StatusLayanan::Pending,
                 StatusLayanan::Diproses,
@@ -249,7 +253,7 @@ class LayananAdministrasiController extends Controller
         AuditLogger $auditLogger,
         NotifikasiService $notifikasiService,
     ): RedirectResponse {
-        abort_unless($request->user()?->role_user->value === 'KetuaRT', 403);
+        abort_unless(in_array($request->user()?->role_user, [RoleUser::KetuaRT, RoleUser::Sekretaris], true), 403);
 
         $validated = $request->validate([
             'catatan_penyelesaian' => ['nullable', 'string', 'max:2000'],
@@ -262,6 +266,7 @@ class LayananAdministrasiController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
+            abort_unless($pengajuanTerkunci->id_pemohon !== $request->user()->id_user, 403);
             abort_unless($pengajuanTerkunci->status === StatusLayanan::Diproses, 422);
 
             $dokumen = $request->file('dokumen_keluaran');
@@ -319,13 +324,25 @@ class LayananAdministrasiController extends Controller
         return back()->with('status', 'Pengajuan layanan telah diselesaikan.');
     }
 
-    public function unduh(Request $request, int $idPengajuan, int $idDokumen): StreamedResponse
+    public function unduh(Request $request, int $idPengajuan, int $idDokumen, AuditLogger $auditLogger): StreamedResponse
     {
-        abort_unless($request->user()?->role_user->value === 'KetuaRT', 403);
+        abort_unless(in_array($request->user()?->role_user, [RoleUser::KetuaRT, RoleUser::Sekretaris], true), 403);
         $pengajuan = PengajuanLayanan::query()->findOrFail($idPengajuan);
         $dokumen = DokumenLayanan::query()->findOrFail($idDokumen);
         abort_unless((int) $dokumen->id_pengajuan_layanan === (int) $pengajuan->id_pengajuan_layanan, 404);
         abort_unless(Storage::disk('identitas')->exists($dokumen->lokasi_berkas), 404);
+        $aktor = $request->user();
+        $auditLogger->catat(
+            KategoriLog::Keamanan,
+            'dokumen_layanan.diunduh',
+            'DokumenLayanan',
+            $dokumen->id_dokumen_layanan,
+            nilaiBaru: [
+                'id_pengajuan_layanan' => $pengajuan->id_pengajuan_layanan,
+                'jenis' => $dokumen->jenis,
+            ],
+            aktor: $aktor,
+        );
 
         return Storage::disk('identitas')->download(
             $dokumen->lokasi_berkas,

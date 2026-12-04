@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Services\Notifikasi;
 
+use App\Enums\RoleUser;
+use App\Enums\StatusAkun;
 use App\Models\User;
 use App\Notifications\InAppNotification;
 
@@ -31,9 +33,9 @@ class NotifikasiService
     public function kirimKeKetuaRt(string $judul, string $pesan, ?string $tautan, string $jenis): void
     {
         User::query()
-            ->where('role_user', 'KetuaRT')
-            ->where('status_aktif', 'Aktif')
+            ->whereIn('role_user', [RoleUser::KetuaRT, RoleUser::Sekretaris])
+            ->where('status_aktif', StatusAkun::Aktif)
             ->get()
-            ->each(fn (User $ketua) => $this->kirim($ketua, $judul, $pesan, $tautan, $jenis));
+            ->each(fn (User $pengelola) => $this->kirim($pengelola, $judul, $pesan, $tautan, $jenis));
     }
 }

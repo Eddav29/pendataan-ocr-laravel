@@ -69,6 +69,20 @@ class PeranTest extends TestCase
             ->assertOk();
     }
 
+    public function test_secretary_inherits_warga_routes_and_successful_reads_are_audited(): void
+    {
+        $sekretaris = User::factory()->sekretaris()->create();
+
+        $this->actingAs($sekretaris)
+            ->get('/_uji/peran-ganda')
+            ->assertOk();
+
+        $this->assertDatabaseHas('log_aktivitas', [
+            'id_user' => $sekretaris->id_user,
+            'aksi' => 'sekretaris.akses_baca',
+        ]);
+    }
+
     public function test_it_leaves_guest_authentication_to_the_authentication_handler(): void
     {
         $this->getJson('/_uji/peran-ketua')->assertUnauthorized();

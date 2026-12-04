@@ -25,7 +25,8 @@ class AuditAktivitasController extends Controller
     private const BATAS_EKSPOR = 10000;
 
     private const KUNCI_METADATA_AMAN = [
-        'status', 'hasil', 'jumlah_baris', 'jumlah_total', 'dibatasi',
+        'status', 'hasil', 'jumlah_baris', 'jumlah_total', 'dibatasi', 'role',
+        'nama_rute', 'metode', 'status_http', 'jenis', 'jenis_dokumen',
         'id_kk', 'id_penduduk', 'id_wilayah', 'id_user', 'id_pengajuan',
         'id_pengajuan_layanan', 'nama_jalan', 'nomor_rumah', 'blok', 'rt', 'rw',
         'kk_aktif', 'pengajuan_aktif',

@@ -17,8 +17,9 @@
             <div role="alert" class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{{ $errors->first('wilayah') }}</div>
         @endif
 
-        <section class="rounded-2xl border border-[#E2E8F0] bg-white p-5">
-            <div class="mb-4">
+        @if (auth()->user()?->role_user === \App\Enums\RoleUser::KetuaRT)
+            <section class="rounded-2xl border border-[#E2E8F0] bg-white p-5">
+                <div class="mb-4">
                 <h2 class="text-lg font-bold text-[#1E293B]">{{ $wilayahForm ? 'Koreksi alamat wilayah' : 'Tambah wilayah' }}</h2>
                 <p class="mt-1 text-sm text-[#64748B]">RT/RW mengikuti cakupan aplikasi. Kolom blok boleh dikosongkan.</p>
             </div>
@@ -58,8 +59,9 @@
                         <a href="{{ route('ketua-rt.wilayah.index') }}" class="inline-flex min-h-11 items-center rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold text-[#1E293B]">Batal</a>
                     @endif
                 </div>
-            </form>
-        </section>
+                </form>
+            </section>
+        @endif
 
         <form method="GET" action="{{ route('ketua-rt.wilayah.index') }}" class="flex flex-col gap-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 sm:flex-row">
             <div class="flex-1">
@@ -84,7 +86,7 @@
                             <th class="px-4 py-3">Alamat</th>
                             <th class="px-4 py-3">RT / RW</th>
                             <th class="px-4 py-3">KK aktif</th>
-                            <th class="px-4 py-3">Tindakan</th>
+                            <th class="px-4 py-3">{{ auth()->user()?->role_user === \App\Enums\RoleUser::KetuaRT ? 'Tindakan' : 'Akses' }}</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-[#E2E8F0]">
@@ -94,14 +96,18 @@
                                 <td class="whitespace-nowrap px-4 py-3 text-[#64748B]">{{ $item->rt }} / {{ $item->rw }}</td>
                                 <td class="px-4 py-3 tabular-nums text-[#1E293B]">{{ $item->kartu_keluarga_count }}</td>
                                 <td class="px-4 py-3">
-                                    <div class="flex flex-wrap items-center gap-2">
-                                        <a href="{{ route('ketua-rt.wilayah.edit', $item->id_wilayah) }}" class="inline-flex min-h-9 items-center rounded-lg border border-[#E2E8F0] px-3 text-xs font-semibold text-[#0B4677]">Koreksi</a>
-                                        <form method="POST" action="{{ route('ketua-rt.wilayah.destroy', $item->id_wilayah) }}">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="inline-flex min-h-9 items-center rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-700">Hapus</button>
-                                        </form>
-                                    </div>
+                                    @if (auth()->user()?->role_user === \App\Enums\RoleUser::KetuaRT)
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <a href="{{ route('ketua-rt.wilayah.edit', $item->id_wilayah) }}" class="inline-flex min-h-9 items-center rounded-lg border border-[#E2E8F0] px-3 text-xs font-semibold text-[#0B4677]">Koreksi</a>
+                                            <form method="POST" action="{{ route('ketua-rt.wilayah.destroy', $item->id_wilayah) }}">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="inline-flex min-h-9 items-center rounded-lg border border-red-200 px-3 text-xs font-semibold text-red-700">Hapus</button>
+                                            </form>
+                                        </div>
+                                    @else
+                                        <span class="text-xs text-[#64748B]">Hanya-baca</span>
+                                    @endif
                                 </td>
                             </tr>
                         @empty
