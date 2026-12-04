@@ -8,6 +8,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LupaKataSandiController;
 use App\Http\Controllers\Auth\ProfilController;
 use App\Http\Controllers\KartuKeluargaController;
+use App\Http\Controllers\KetuaRt\AuditAktivitasController;
 use App\Http\Controllers\KetuaRt\DashboardController as KetuaRtDashboardController;
 use App\Http\Controllers\KetuaRt\LaporanController as KetuaRtLaporanController;
 use App\Http\Controllers\KetuaRt\LayananAdministrasiController as KetuaRtLayananController;
@@ -114,6 +115,11 @@ Route::get('/ketua-rt/dashboard', [KetuaRtDashboardController::class, 'index'])
     ->middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])
     ->name('ketua-rt.dashboard');
 Route::middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])->group(function (): void {
+    Route::get('/ketua-rt/audit', [AuditAktivitasController::class, 'index'])
+        ->name('ketua-rt.audit.index');
+    Route::post('/ketua-rt/audit/export.csv', [AuditAktivitasController::class, 'export'])
+        ->middleware('throttle:reauth')
+        ->name('ketua-rt.audit.export');
     Route::get('/ketua-rt/penduduk/data', [KetuaRtDashboardController::class, 'pendudukData'])
         ->name('ketua-rt.penduduk.data');
     Route::get('/ketua-rt/kk/data', [KetuaRtDashboardController::class, 'kartuKeluargaData'])

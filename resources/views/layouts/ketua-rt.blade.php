@@ -43,6 +43,13 @@
             'href' => route('ketua-rt.laporan.index'),
             'aktif' => request()->routeIs('ketua-rt.laporan.*'),
         ],
+        [
+            'label' => 'Audit Aktivitas',
+            'label_singkat' => 'Audit',
+            'ikon' => 'clipboard-check',
+            'href' => route('ketua-rt.audit.index'),
+            'aktif' => request()->routeIs('ketua-rt.audit.*'),
+        ],
     ];
 @endphp
 

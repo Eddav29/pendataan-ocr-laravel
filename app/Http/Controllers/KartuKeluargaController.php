@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\JenisDokumen;
 use App\Enums\JenisPengajuan;
+use App\Enums\KategoriLog;
 use App\Enums\RoleKk;
 use App\Enums\StatusPengajuan;
 use App\Models\DataUsulan;
@@ -14,6 +15,7 @@ use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
 use App\Models\PengajuanPendataan;
 use App\Models\User;
+use App\Services\Audit\AuditLogger;
 use App\Services\Nik\NikGuard;
 use App\Services\Notifikasi\NotifikasiService;
 use App\Services\Ocr\OcrService;
@@ -176,12 +178,12 @@ class KartuKeluargaController extends Controller
             ->with('status', 'Pengajuan penambahan anggota berhasil dikirim. Menunggu validasi Ketua RT.');
     }
 
-    public function keluarkanAnggota(Request $request, int $idKk, int $idPenduduk): RedirectResponse
+    public function keluarkanAnggota(Request $request, int $idKk, int $idPenduduk, AuditLogger $auditLogger): RedirectResponse
     {
-        return $this->pindahkanAnggota($request, $idKk, $idPenduduk);
+        return $this->pindahkanAnggota($request, $idKk, $idPenduduk, $auditLogger);
     }
 
-    public function pindahkanAnggota(Request $request, int $idKk, int $idPenduduk): RedirectResponse
+    public function pindahkanAnggota(Request $request, int $idKk, int $idPenduduk, AuditLogger $auditLogger): RedirectResponse
     {
         abort_unless($request->user()?->role_user->value === 'KetuaRT', 403);
         $kartuKeluarga = KartuKeluarga::query()->findOrFail($idKk);
@@ -201,7 +203,7 @@ class KartuKeluargaController extends Controller
         abort_unless($penduduk->role_kk !== RoleKk::KepalaKeluarga, 422);
         abort_unless($kkTujuan === null || (int) $kkTujuan->id_kk !== (int) $kartuKeluarga->id_kk, 422);
 
-        DB::transaction(function () use ($kartuKeluarga, $penduduk, $kkTujuan, $validated): void {
+        DB::transaction(function () use ($kartuKeluarga, $penduduk, $kkTujuan, $validated, $auditLogger): void {
             $kkAsal = KartuKeluarga::query()->whereKey($kartuKeluarga->id_kk)->lockForUpdate()->firstOrFail();
             $kkTujuanTerkunci = $kkTujuan
                 ? KartuKeluarga::query()->whereKey($kkTujuan->id_kk)->lockForUpdate()->firstOrFail()
@@ -212,16 +214,26 @@ class KartuKeluargaController extends Controller
             $pendudukTerkunci = Penduduk::query()->whereKey($penduduk->id_penduduk)->lockForUpdate()->firstOrFail();
             abort_unless((int) $pendudukTerkunci->id_kk === (int) $kkAsal->id_kk, 404);
             abort_unless($pendudukTerkunci->role_kk !== RoleKk::KepalaKeluarga, 422);
+            $idKkAsal = $pendudukTerkunci->id_kk;
             $pendudukTerkunci->update([
                 'id_kk' => $kkTujuanTerkunci->id_kk,
                 'role_kk' => RoleKk::Anggota,
             ]);
+
+            $auditLogger->catat(
+                KategoriLog::Administratif,
+                'kk.anggota_dipindahkan',
+                'Penduduk',
+                $pendudukTerkunci->id_penduduk,
+                ['id_kk' => $idKkAsal, 'role_kk' => RoleKk::Anggota->value],
+                ['id_kk' => $kkTujuanTerkunci->id_kk, 'role_kk' => RoleKk::Anggota->value],
+            );
         });
 
         return back()->with('status', 'Anggota berhasil dipindahkan ke KK tujuan.');
     }
 
-    public function tetapkanKepala(Request $request, int $idKk, int $idPenduduk): RedirectResponse
+    public function tetapkanKepala(Request $request, int $idKk, int $idPenduduk, AuditLogger $auditLogger): RedirectResponse
     {
         abort_unless($request->user()?->role_user->value === 'KetuaRT', 403);
         $kartuKeluarga = KartuKeluarga::query()->findOrFail($idKk);
@@ -229,11 +241,17 @@ class KartuKeluargaController extends Controller
         abort_unless((int) $penduduk->id_kk === (int) $kartuKeluarga->id_kk, 404);
         abort_unless($penduduk->role_kk !== RoleKk::KepalaKeluarga, 422);
 
-        DB::transaction(function () use ($kartuKeluarga, $penduduk): void {
+        DB::transaction(function () use ($kartuKeluarga, $penduduk, $auditLogger): void {
             KartuKeluarga::query()
                 ->whereKey($kartuKeluarga->id_kk)
                 ->lockForUpdate()
                 ->firstOrFail();
+
+            $idKepalaSebelumnya = Penduduk::query()
+                ->where('id_kk', $kartuKeluarga->id_kk)
+                ->where('role_kk', RoleKk::KepalaKeluarga)
+                ->lockForUpdate()
+                ->value('id_penduduk');
 
             Penduduk::query()
                 ->where('id_kk', $kartuKeluarga->id_kk)
@@ -242,6 +260,15 @@ class KartuKeluargaController extends Controller
 
             $pendudukTerkunci = Penduduk::query()->whereKey($penduduk->id_penduduk)->lockForUpdate()->firstOrFail();
             $pendudukTerkunci->update(['role_kk' => RoleKk::KepalaKeluarga]);
+
+            $auditLogger->catat(
+                KategoriLog::Administratif,
+                'kk.kepala_diubah',
+                'KartuKeluarga',
+                $kartuKeluarga->id_kk,
+                ['id_penduduk' => $idKepalaSebelumnya],
+                ['id_penduduk' => $pendudukTerkunci->id_penduduk],
+            );
         });
 
         return back()->with('status', 'Kepala keluarga berhasil diperbarui.');
