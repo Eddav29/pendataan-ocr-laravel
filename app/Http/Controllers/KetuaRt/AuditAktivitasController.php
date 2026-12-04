@@ -27,7 +27,8 @@ class AuditAktivitasController extends Controller
     private const KUNCI_METADATA_AMAN = [
         'status', 'hasil', 'jumlah_baris', 'jumlah_total', 'dibatasi',
         'id_kk', 'id_penduduk', 'id_wilayah', 'id_user', 'id_pengajuan',
-        'id_pengajuan_layanan',
+        'id_pengajuan_layanan', 'nama_jalan', 'nomor_rumah', 'blok', 'rt', 'rw',
+        'kk_aktif', 'pengajuan_aktif',
     ];
 
     public function index(Request $request): View

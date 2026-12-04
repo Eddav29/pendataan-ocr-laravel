@@ -56,7 +56,7 @@ class PendataanOtomatisController extends Controller
     public function pilihAlamat(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'id_wilayah' => ['required', 'integer', Rule::exists('wilayah', 'id_wilayah')],
+            'id_wilayah' => ['required', 'integer', Rule::exists('wilayah', 'id_wilayah')->whereNull('deleted_at')],
         ]);
 
         $request->session()->put('pendataan_otomatis', ['id_wilayah' => (int) $validated['id_wilayah']]);
@@ -148,7 +148,7 @@ class PendataanOtomatisController extends Controller
     ): RedirectResponse {
         $wizard = (array) session('pendataan_otomatis', []);
         $validated = $request->validate([
-            'id_wilayah' => ['required', 'integer', Rule::exists('wilayah', 'id_wilayah')],
+            'id_wilayah' => ['required', 'integer', Rule::exists('wilayah', 'id_wilayah')->whereNull('deleted_at')],
             'status_hunian' => ['required', Rule::in(['Tetap', 'Kos', 'Kontrak'])],
             'kategori_penghuni' => ['nullable', Rule::requiredIf(fn (): bool => in_array($request->input('status_hunian'), ['Kos', 'Kontrak'], true)), Rule::in(['Mahasiswa', 'Pekerja'])],
             'pilihan_kk' => ['nullable', 'required_if:status_hunian,Tetap', Rule::in(['existing', 'baru'])],
@@ -284,7 +284,10 @@ class PendataanOtomatisController extends Controller
                 if (is_string($nik) && $nik !== '') {
                     app(NikGuard::class)->pastikanBelumAda($nik);
                 }
-                $wilayah = Wilayah::query()->findOrFail((int) $validated['id_wilayah']);
+                $wilayah = Wilayah::query()
+                    ->whereKey((int) $validated['id_wilayah'])
+                    ->lockForUpdate()
+                    ->firstOrFail();
                 $kkTarget = $jenis === JenisPengajuan::TambahAnggota
                     ? KartuKeluarga::query()->whereKey((int) $validated['id_kk'])->where('id_wilayah', $wilayah->id_wilayah)->firstOrFail()
                     : null;

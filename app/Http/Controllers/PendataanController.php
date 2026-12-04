@@ -23,6 +23,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 
 class PendataanController extends Controller
@@ -59,7 +60,7 @@ class PendataanController extends Controller
         abort_unless($user->id_penduduk === null, 422, 'Akun ini sudah terhubung dengan data penduduk.');
 
         $validated = $request->validate([
-            'id_wilayah' => ['required', 'integer', 'exists:wilayah,id_wilayah'],
+            'id_wilayah' => ['required', 'integer', Rule::exists('wilayah', 'id_wilayah')->whereNull('deleted_at')],
             'pilihan_kk' => ['nullable', 'required_if:status_hunian,Tetap', 'in:baru,existing'],
             'id_kk' => ['nullable', 'integer', 'required_if:pilihan_kk,existing', 'exists:kartu_keluarga,id_kk'],
             'nomor_kk' => ['nullable', 'required_if:pilihan_kk,baru', 'digits:16'],
@@ -107,6 +108,10 @@ class PendataanController extends Controller
 
         $buatPengajuan = function () use ($validated, $wilayah, $jenis, $kkTarget): PengajuanPendataan {
             return DB::transaction(function () use ($validated, $wilayah, $jenis, $kkTarget): PengajuanPendataan {
+                $wilayahTerkunci = Wilayah::query()
+                    ->whereKey($wilayah->id_wilayah)
+                    ->lockForUpdate()
+                    ->firstOrFail();
                 $pengajuan = PengajuanPendataan::create([
                     'jenis_pengajuan' => $jenis,
                     'status' => StatusPengajuan::Pending,
@@ -130,7 +135,7 @@ class PendataanController extends Controller
                     'kampus_usulan' => $validated['kampus'] ?? null,
                     'keterangan_kamar_usulan' => $validated['keterangan_kamar'] ?? null,
                     'kk_tujuan' => $kkTarget,
-                    'wilayah_usulan' => $wilayah->id_wilayah,
+                    'wilayah_usulan' => $wilayahTerkunci->id_wilayah,
                     'role_kk_usulan' => $validated['role_kk'],
                     'nomor_kk_usulan' => $validated['nomor_kk'] ?? null,
                     'golongan_darah' => $validated['golongan_darah'] ?? null,

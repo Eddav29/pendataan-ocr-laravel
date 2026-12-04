@@ -60,6 +60,6 @@ class DataUsulan extends Model
     /** @return BelongsTo<Wilayah, $this> */
     public function wilayahUsulan(): BelongsTo
     {
-        return $this->belongsTo(Wilayah::class, 'wilayah_usulan', 'id_wilayah');
+        return $this->belongsTo(Wilayah::class, 'wilayah_usulan', 'id_wilayah')->withTrashed();
     }
 }

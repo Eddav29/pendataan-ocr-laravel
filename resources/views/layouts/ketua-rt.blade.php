@@ -44,6 +44,13 @@
             'aktif' => request()->routeIs('ketua-rt.laporan.*'),
         ],
         [
+            'label' => 'Manajemen Wilayah',
+            'label_singkat' => 'Wilayah',
+            'ikon' => 'home',
+            'href' => route('ketua-rt.wilayah.index'),
+            'aktif' => request()->routeIs('ketua-rt.wilayah.*'),
+        ],
+        [
             'label' => 'Audit Aktivitas',
             'label_singkat' => 'Audit',
             'ikon' => 'clipboard-check',

@@ -12,6 +12,7 @@ use App\Http\Controllers\KetuaRt\AuditAktivitasController;
 use App\Http\Controllers\KetuaRt\DashboardController as KetuaRtDashboardController;
 use App\Http\Controllers\KetuaRt\LaporanController as KetuaRtLaporanController;
 use App\Http\Controllers\KetuaRt\LayananAdministrasiController as KetuaRtLayananController;
+use App\Http\Controllers\KetuaRt\WilayahController as KetuaRtWilayahController;
 use App\Http\Controllers\NotifikasiController;
 use App\Http\Controllers\PendataanController;
 use App\Http\Controllers\Publik\BerandaController;
@@ -115,6 +116,19 @@ Route::get('/ketua-rt/dashboard', [KetuaRtDashboardController::class, 'index'])
     ->middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])
     ->name('ketua-rt.dashboard');
 Route::middleware(['auth', 'akun.aktif', 'peran:KetuaRT', 'sandi.awal'])->group(function (): void {
+    Route::get('/ketua-rt/wilayah', [KetuaRtWilayahController::class, 'index'])
+        ->name('ketua-rt.wilayah.index');
+    Route::post('/ketua-rt/wilayah', [KetuaRtWilayahController::class, 'store'])
+        ->name('ketua-rt.wilayah.store');
+    Route::get('/ketua-rt/wilayah/{wilayah:id_wilayah}/edit', [KetuaRtWilayahController::class, 'edit'])
+        ->whereNumber('wilayah')
+        ->name('ketua-rt.wilayah.edit');
+    Route::put('/ketua-rt/wilayah/{wilayah:id_wilayah}', [KetuaRtWilayahController::class, 'update'])
+        ->whereNumber('wilayah')
+        ->name('ketua-rt.wilayah.update');
+    Route::delete('/ketua-rt/wilayah/{wilayah:id_wilayah}', [KetuaRtWilayahController::class, 'destroy'])
+        ->whereNumber('wilayah')
+        ->name('ketua-rt.wilayah.destroy');
     Route::get('/ketua-rt/audit', [AuditAktivitasController::class, 'index'])
         ->name('ketua-rt.audit.index');
     Route::post('/ketua-rt/audit/export.csv', [AuditAktivitasController::class, 'export'])

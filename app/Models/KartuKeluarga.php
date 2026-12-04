@@ -29,7 +29,7 @@ class KartuKeluarga extends Model
     /** @return BelongsTo<Wilayah, $this> */
     public function wilayah(): BelongsTo
     {
-        return $this->belongsTo(Wilayah::class, 'id_wilayah', 'id_wilayah');
+        return $this->belongsTo(Wilayah::class, 'id_wilayah', 'id_wilayah')->withTrashed();
     }
 
     /** @return HasMany<Penduduk, $this> */
