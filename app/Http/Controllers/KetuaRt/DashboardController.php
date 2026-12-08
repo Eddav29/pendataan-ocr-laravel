@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\KetuaRt;
 
+use App\Enums\KategoriLog;
 use App\Enums\RoleUser;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\KetuaRt\KartuKeluargaTableRequest;
@@ -23,6 +24,7 @@ use App\Services\DataTable\Query\KartuKeluargaQuery;
 use App\Services\DataTable\Query\LayananAdministrasiQuery;
 use App\Services\DataTable\Query\PengajuanPendataanQuery;
 use App\Services\DataTable\ServerSideService;
+use App\Services\Audit\AuditLogger;
 use App\Services\Penduduk\PendudukManagementService;
 use App\Support\Masker;
 use Illuminate\Http\JsonResponse;
@@ -141,7 +143,7 @@ class DashboardController extends Controller
 
             if ($baris['can_manage']) {
                 $baris['edit_url'] = route('ketua-rt.penduduk.edit', $penduduk);
-                $baris['delete_url'] = route('ketua-rt.penduduk.destroy', $penduduk);
+                $baris['archive_url'] = route('ketua-rt.penduduk.archive', $penduduk);
             }
 
             return $baris;
@@ -249,13 +251,35 @@ class DashboardController extends Controller
             ->with('status', 'Data penduduk berhasil diperbarui.');
     }
 
-    public function destroyPenduduk(Request $request, Penduduk $penduduk, PendudukManagementService $service): RedirectResponse
-    {
-        abort_unless($request->user()?->role_user->value === 'KetuaRT', 403);
-        $service->delete($penduduk);
+    public function archivePenduduk(
+        Request $request,
+        Penduduk $penduduk,
+        PendudukManagementService $service,
+        AuditLogger $auditLogger,
+    ): RedirectResponse {
+        abort_unless($request->user()?->role_user === RoleUser::KetuaRT, 403);
+        $service->archive($penduduk);
+        $auditLogger->catat(
+            KategoriLog::Administratif,
+            'penduduk.diarsipkan',
+            Penduduk::class,
+            $penduduk->id_penduduk,
+            ['hasil' => 'soft_deleted'],
+            ['deleted_at' => $penduduk->deleted_at?->toIso8601String()],
+        );
 
         return redirect()->route('ketua-rt.dashboard', ['bagian' => 'penduduk'])
-            ->with('status', 'Penduduk berhasil dihapus secara aman.');
+            ->with('status', 'Penduduk berhasil diarsipkan. Data tetap tersimpan pada halaman arsip.');
+    }
+
+    public function archivedPenduduk(): View
+    {
+        return view('ketua-rt.penduduk.arsip', [
+            'daftarPenduduk' => Penduduk::onlyTrashed()
+                ->with(['kartuKeluarga', 'user'])
+                ->latest('deleted_at')
+                ->paginate(20),
+        ]);
     }
 
     public function exportPenduduk(

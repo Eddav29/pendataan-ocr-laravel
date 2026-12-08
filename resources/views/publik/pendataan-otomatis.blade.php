@@ -182,7 +182,8 @@
                         </div>
                     </div>
                     <button id="tombol-ocr" type="button" class="mt-4 min-h-12 rounded-xl border border-[#0B4677] px-5 font-bold text-[#0B4677] hover:bg-[#EAF2F8]">Ekstrak dengan OCR</button>
-                    <p id="status-ocr" class="mt-3 text-sm text-slate-600" aria-live="polite"></p>
+                    <p class="mt-3 text-xs text-slate-600">Pastikan foto sesuai dengan jenis OCR yang dipilih. Hasil OCR hanya sebagai saran dan tetap perlu diperiksa.</p>
+                    <p id="status-ocr" class="mt-2 text-sm text-slate-600" aria-live="polite"></p>
                 </section>
 
                 <section class="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">

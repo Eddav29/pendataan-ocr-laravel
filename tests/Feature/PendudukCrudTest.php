@@ -112,22 +112,39 @@ it('ketua rt dapat mengedit field penduduk tanpa mengubah NIK', function () {
     $this->assertDatabaseHas('penduduk', ['id_penduduk' => $penduduk->id_penduduk, 'nik' => '9900000000000004', 'nama_lengkap' => 'Nama Sintetis Diperbarui']);
 });
 
-it('menolak penghapusan penduduk yang masih wajib memiliki KK', function () {
+it('ketua rt dapat mengarsipkan penduduk tanpa menghapus permanen', function () {
     $penduduk = Penduduk::factory()->kontrakKos()->create(['nik' => '9900000000000005']);
 
     $this->actingAs(ketuaRtUntukCrud())
-        ->delete(route('ketua-rt.penduduk.destroy', $penduduk))
-        ->assertSessionHasErrors('penduduk');
+        ->delete(route('ketua-rt.penduduk.archive', $penduduk))
+        ->assertRedirect(route('ketua-rt.dashboard', ['bagian' => 'penduduk']));
+
+    $this->assertSoftDeleted('penduduk', ['id_penduduk' => $penduduk->id_penduduk]);
+    expect(Penduduk::withTrashed()->find($penduduk->id_penduduk))->not->toBeNull();
+});
+
+it('sekretaris tidak dapat mengarsipkan penduduk', function () {
+    $penduduk = Penduduk::factory()->create(['nik' => '9900000000000006']);
+    $sekretaris = User::factory()->sekretaris()->create([
+        'status_aktif' => StatusAkun::Aktif,
+        'id_penduduk' => $penduduk->id_penduduk,
+    ]);
+
+    $this->withSession(['wajib_ganti_kata_sandi' => false, 'session_version' => $sekretaris->session_version])
+        ->actingAs($sekretaris)
+        ->delete(route('ketua-rt.penduduk.archive', $penduduk))
+        ->assertForbidden();
 
     expect(Penduduk::find($penduduk->id_penduduk))->not->toBeNull();
 });
 
-it('menolak penghapusan penduduk yang masih berada dalam KK', function () {
-    $penduduk = Penduduk::factory()->create(['nik' => '9900000000000006']);
+it('ketua rt dapat melihat halaman arsip penduduk', function () {
+    $penduduk = Penduduk::factory()->create(['nama_lengkap' => 'Penduduk Arsip Sintetis']);
+    $penduduk->delete();
 
     $this->actingAs(ketuaRtUntukCrud())
-        ->delete(route('ketua-rt.penduduk.destroy', $penduduk))
-        ->assertSessionHasErrors('penduduk');
-
-    expect(Penduduk::find($penduduk->id_penduduk))->not->toBeNull();
+        ->get(route('ketua-rt.penduduk.arsip'))
+        ->assertOk()
+        ->assertSee('Arsip Penduduk')
+        ->assertSee('Penduduk Arsip Sintetis');
 });

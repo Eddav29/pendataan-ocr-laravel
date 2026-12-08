@@ -39,7 +39,8 @@
                     Proses OCR
                 </button>
             </div>
-            <p id="status-ocr-anggota" class="mt-3 text-sm text-[#64748B]" aria-live="polite"></p>
+            <p class="mt-3 text-xs text-[#64748B]">Pastikan foto sesuai dengan jenis OCR yang dipilih. Hasil OCR hanya sebagai saran dan tetap perlu diperiksa.</p>
+            <p id="status-ocr-anggota" class="mt-2 text-sm text-[#64748B]" aria-live="polite"></p>
         </section>
 
         <form id="form-tambah-anggota" method="POST"

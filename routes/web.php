@@ -195,10 +195,13 @@ Route::middleware(['auth', 'akun.aktif', 'peran:KetuaRT,Sekretaris', 'sandi.awal
         ->whereNumber('penduduk')
         ->middleware('peran:KetuaRT')
         ->name('ketua-rt.penduduk.update');
-    Route::delete('/ketua-rt/penduduk/{penduduk:id_penduduk}', [KetuaRtDashboardController::class, 'destroyPenduduk'])
+    Route::get('/ketua-rt/penduduk/arsip', [KetuaRtDashboardController::class, 'archivedPenduduk'])
+        ->middleware('peran:KetuaRT')
+        ->name('ketua-rt.penduduk.arsip');
+    Route::delete('/ketua-rt/penduduk/{penduduk:id_penduduk}/arsip', [KetuaRtDashboardController::class, 'archivePenduduk'])
         ->whereNumber('penduduk')
         ->middleware('peran:KetuaRT')
-        ->name('ketua-rt.penduduk.destroy');
+        ->name('ketua-rt.penduduk.archive');
     Route::get('/ketua-rt/penduduk/export.csv', [KetuaRtDashboardController::class, 'exportPenduduk'])
         ->name('ketua-rt.penduduk.export');
     Route::get('/ketua-rt/kk/tambah', [KartuKeluargaController::class, 'create'])

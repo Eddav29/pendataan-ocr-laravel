@@ -91,7 +91,7 @@ const linkHtml = (url, label) => url
 const icons = {
     detail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-8h.01"/></svg>',
     edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20h4l11-11a2.1 2.1 0 0 0-4-4L4 16v4Z"/><path d="m13.5 6.5 4 4"/></svg>',
-    delete: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>',
+    archive: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 7h16M10 11v6m4-6v6M6 7l1 14h10l1-14M9 7V4h6v3"/></svg>',
 };
 
 
@@ -137,7 +137,7 @@ const renderPenduduk = (row, term = '') => {
     let actions = `<a href="${escapeHtml(row.detail_url)}" title="Detail" aria-label="Lihat detail ${text(row.nama)}" class="inline-flex size-9 items-center justify-center rounded-lg text-[#64748B] hover:border hover:border-[#E2E8F0] hover:bg-[#EAF2F8] hover:text-[#0B4677] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]">${icons.detail}</a>`;
     if (row.can_manage) {
         actions += `<a href="${escapeHtml(row.edit_url)}" title="Edit" aria-label="Edit ${text(row.nama)}" class="inline-flex size-9 items-center justify-center rounded-lg text-[#64748B] hover:border hover:border-[#E2E8F0] hover:bg-[#EAF2F8] hover:text-[#0B4677] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]">${icons.edit}</a>
-            <button type="button" data-delete-button data-delete-url="${escapeHtml(row.delete_url)}" title="Hapus" aria-label="Hapus ${text(row.nama)}" class="inline-flex size-9 items-center justify-center rounded-lg text-[#64748B] hover:border hover:border-red-200 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500">${icons.delete}</button>`;
+            <button type="button" data-archive-button data-archive-url="${escapeHtml(row.archive_url)}" title="Arsipkan" aria-label="Arsipkan ${text(row.nama)}" class="inline-flex size-9 items-center justify-center rounded-lg text-[#64748B] hover:border hover:border-red-200 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-500">${icons.archive}</button>`;
     }
 
     return [
@@ -179,28 +179,28 @@ const configs = {
     layanan: { render: renderLayanan, columns: 8 },
 };
 
-let pendingDeleteUrl = null;
+let pendingArchiveUrl = null;
 
-const submitDelete = () => {
-    if (!pendingDeleteUrl) return;
+const submitArchive = () => {
+    if (!pendingArchiveUrl) return;
     const form = document.createElement('form');
     form.method = 'POST';
-    form.action = pendingDeleteUrl;
+    form.action = pendingArchiveUrl;
     form.innerHTML = `<input type="hidden" name="_token" value="${escapeHtml(csrf())}"><input type="hidden" name="_method" value="DELETE">`;
     document.body.append(form);
     form.submit();
 };
 
 document.addEventListener('click', (event) => {
-    const button = event.target instanceof Element ? event.target.closest('[data-delete-button]') : null;
+    const button = event.target instanceof Element ? event.target.closest('[data-archive-button]') : null;
     if (!(button instanceof HTMLButtonElement)) return;
-    pendingDeleteUrl = button.dataset.deleteUrl ?? null;
-    const dialog = document.querySelector('[data-delete-dialog]');
+    pendingArchiveUrl = button.dataset.archiveUrl ?? null;
+    const dialog = document.querySelector('[data-archive-dialog]');
     if (dialog instanceof HTMLDialogElement) {
         dialog.showModal();
         return;
     }
-    if (window.confirm('Hapus penduduk ini secara aman? Data yang masih terhubung ke KK, akun, atau histori tidak dapat dihapus.')) submitDelete();
+    if (window.confirm('Arsipkan data penduduk ini? Data tetap tersimpan dan dapat dilihat pada halaman arsip.')) submitArchive();
 }, true);
 
 const initialize = (table) => {
@@ -269,15 +269,15 @@ const initialize = (table) => {
 };
 
 document.addEventListener('DOMContentLoaded', () => {
-    const deleteDialog = document.querySelector('[data-delete-dialog]');
-    if (deleteDialog instanceof HTMLDialogElement) {
-        deleteDialog.querySelector('[data-delete-confirm]')?.addEventListener('click', () => {
-            deleteDialog.close();
-            submitDelete();
+    const archiveDialog = document.querySelector('[data-archive-dialog]');
+    if (archiveDialog instanceof HTMLDialogElement) {
+        archiveDialog.querySelector('[data-archive-confirm]')?.addEventListener('click', () => {
+            archiveDialog.close();
+            submitArchive();
         });
-        deleteDialog.querySelectorAll('[data-delete-cancel]').forEach((button) => button.addEventListener('click', () => {
-            pendingDeleteUrl = null;
-            deleteDialog.close();
+        archiveDialog.querySelectorAll('[data-archive-cancel]').forEach((button) => button.addEventListener('click', () => {
+            pendingArchiveUrl = null;
+            archiveDialog.close();
         }));
     }
 

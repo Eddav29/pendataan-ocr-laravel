@@ -178,7 +178,7 @@ test('sekretaris can view administrative data but cannot mutate it and retains w
         ->assertOk()
         ->assertJsonPath('data.0.can_manage', false)
         ->assertJsonMissingPath('data.0.edit_url')
-        ->assertJsonMissingPath('data.0.delete_url');
+        ->assertJsonMissingPath('data.0.archive_url');
 
     $this->withSession(['wajib_ganti_kata_sandi' => false, 'session_version' => 0])
         ->actingAs($sekretaris)

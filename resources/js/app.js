@@ -97,6 +97,9 @@ document.addEventListener('DOMContentLoaded', () => {
             jenis.focus();
             return;
         }
+        if (!window.confirm(`Pastikan foto sesuai dengan jenis OCR yang dipilih (${jenis.value}). Anda yakin ingin memproses foto ini?`)) {
+            return;
+        }
 
         tombol.disabled = true;
         status.textContent = 'Memproses dokumen…';
@@ -188,6 +191,9 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!jenis.value) {
             status.textContent = 'Pilih jenis dokumen terlebih dahulu.';
             jenis.focus();
+            return;
+        }
+        if (!window.confirm(`Pastikan foto sesuai dengan jenis OCR yang dipilih (${jenis.value}). Anda yakin ingin memproses foto ini?`)) {
             return;
         }
 

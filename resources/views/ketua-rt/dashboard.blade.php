@@ -105,7 +105,7 @@
                     <p class="mt-1 text-sm text-[#64748B]">Pencarian dan filter diproses di server. NIK dan nomor KK selalu disamarkan.</p>
                 </div>
                 @if (auth()->user()?->role_user === \App\Enums\RoleUser::KetuaRT)
-                    <a href="{{ route('ketua-rt.penduduk.create') }}" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#0B4677] px-4 text-sm font-bold text-white hover:bg-[#12385A]">Tambah Penduduk</a>
+                    <div class="flex flex-wrap gap-2"><a href="{{ route('ketua-rt.penduduk.arsip') }}" class="inline-flex min-h-10 items-center justify-center rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold text-[#0B4677] hover:bg-[#EAF2F8]">Lihat arsip</a><a href="{{ route('ketua-rt.penduduk.create') }}" class="inline-flex min-h-10 items-center justify-center rounded-xl bg-[#0B4677] px-4 text-sm font-bold text-white hover:bg-[#12385A]">Tambah Penduduk</a></div>
                 @endif
             </div>
             <div class="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:px-6" data-datatable-toolbar>
@@ -247,11 +247,11 @@
                         @endforeach
                     </div>
                 </noscript>
-            <dialog data-delete-dialog class="w-[min(28rem,calc(100%-2rem))] rounded-2xl border border-[#E2E8F0] p-0 shadow-2xl backdrop:bg-slate-900/40">
+            <dialog data-archive-dialog class="w-[min(28rem,calc(100%-2rem))] rounded-2xl border border-[#E2E8F0] p-0 shadow-2xl backdrop:bg-slate-900/40">
                 <div class="p-5">
-                    <h3 class="text-lg font-bold text-[#1E293B]">Hapus data penduduk?</h3>
-                    <p class="mt-2 text-sm leading-6 text-[#64748B]">Data hanya dihapus jika tidak memiliki hubungan aktif dengan KK, akun, pengajuan, atau histori. Penghapusan menggunakan soft delete dan tidak menghapus data terkait secara cascading.</p>
-                    <div class="mt-5 flex justify-end gap-2"><button type="button" data-delete-cancel class="min-h-10 rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold">Batal</button><button type="button" data-delete-confirm class="min-h-10 rounded-xl bg-red-700 px-4 text-sm font-bold text-white">Lanjutkan</button></div>
+                    <h3 class="text-lg font-bold text-[#1E293B]">Arsipkan data penduduk?</h3>
+                    <p class="mt-2 text-sm leading-6 text-[#64748B]">Data tidak dihapus permanen. Data akan dipindahkan dari daftar aktif dan tetap dapat dilihat pada halaman arsip.</p>
+                    <div class="mt-5 flex justify-end gap-2"><button type="button" data-archive-cancel class="min-h-10 rounded-xl border border-[#E2E8F0] px-4 text-sm font-semibold">Batal</button><button type="button" data-archive-confirm class="min-h-10 rounded-xl bg-[#0B4677] px-4 text-sm font-bold text-white">Arsipkan</button></div>
                 </div>
             </dialog>
         </section>

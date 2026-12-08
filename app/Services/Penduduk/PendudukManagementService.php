@@ -48,9 +48,13 @@ final class PendudukManagementService
         });
     }
 
-    public function delete(Penduduk $penduduk): void
+    public function archive(Penduduk $penduduk): Penduduk
     {
-        throw ValidationException::withMessages(['penduduk' => 'Penduduk yang masih terhubung ke KK tidak dapat dihapus.']);
+        return DB::transaction(function () use ($penduduk): Penduduk {
+            $penduduk->delete();
+
+            return $penduduk->refresh();
+        });
     }
 
     /** @param array<string, mixed> $data */
