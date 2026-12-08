@@ -27,6 +27,17 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [BerandaController::class, 'index'])->name('beranda');
 
+if (app()->environment(['local', 'testing'])) {
+    $kodeErrorDev = [400, 401, 403, 404, 405, 413, 419, 429, 500, 503];
+
+    Route::prefix('dev/errors')->name('dev.errors.')->group(function () use ($kodeErrorDev): void {
+        Route::get('/', static fn () => view('dev.errors', ['codes' => $kodeErrorDev]))->name('index');
+        Route::get('/{kode}', static fn (int $kode): never => abort($kode))
+            ->whereIn('kode', array_map('strval', $kodeErrorDev))
+            ->name('show');
+    });
+}
+
 Route::post('/ocr/ekstrak', [OcrController::class, 'ekstrak'])
     ->middleware('throttle:ocr')
     ->name('ocr.ekstrak');
