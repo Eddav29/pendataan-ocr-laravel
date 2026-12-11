@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Enums\JenisPengajuan;
 use App\Enums\StatusPengajuan;
 use App\Models\DataUsulan;
+use App\Models\KartuKeluarga;
 use App\Models\PengajuanPendataan;
 use App\Models\User;
 use App\Models\Wilayah;
@@ -267,4 +268,45 @@ test('KTP tetap memerlukan NIK dan KTM ditolak untuk kategori pekerja', function
             'password_confirmation' => 'Password123!',
         ])
         ->assertSessionHasErrors('jenis_dokumen');
+});
+
+test('anggota KK tetap memakai default identitas dan menyimpan pekerjaan', function () {
+    $alamat = Wilayah::factory()->create();
+    $kk = KartuKeluarga::factory()->create(['id_wilayah' => $alamat->id_wilayah]);
+
+    $this->withSession([
+        'pendataan_otomatis' => [
+            'id_wilayah' => $alamat->id_wilayah,
+            'status_hunian' => 'Tetap',
+            'pilihan_kk' => 'existing',
+            'id_kk' => $kk->id_kk,
+        ],
+    ])
+        ->post(route('pendataan-otomatis.kirim'), [
+            'id_wilayah' => $alamat->id_wilayah,
+            'status_hunian' => 'Tetap',
+            'pilihan_kk' => 'existing',
+            'id_kk' => $kk->id_kk,
+            'role_kk' => 'Anggota',
+            'jenis_dokumen' => 'SIM',
+            'nomor_sim' => 'SIM-ANGGOTA-001',
+            'nama_lengkap' => 'Anggota Uji KK',
+            'tempat_lahir' => 'Kota Uji',
+            'tanggal_lahir' => '1995-03-04',
+            'jenis_kelamin' => 'Laki-laki',
+            'pekerjaan' => 'Teknisi jaringan',
+            'email' => 'anggota.kk.sim@example.test',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ])
+        ->assertRedirect();
+
+    $pengajuan = PengajuanPendataan::query()->firstOrFail();
+    $usulan = DataUsulan::query()->where('id_pengajuan', $pengajuan->id_pengajuan)->firstOrFail();
+
+    expect($pengajuan->jenis_pengajuan)->toBe(JenisPengajuan::TambahAnggota);
+    expect($usulan->status_perkawinan_usulan->value)->toBe('Belum Kawin');
+    expect($usulan->kewarganegaraan)->toBe('WNI');
+    expect($usulan->golongan_darah)->toBe('-');
+    expect($usulan->pekerjaan)->toBe('Teknisi jaringan');
 });

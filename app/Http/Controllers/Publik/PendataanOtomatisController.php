@@ -10,7 +10,6 @@ use App\Enums\RoleUser;
 use App\Enums\StatusAkun;
 use App\Enums\StatusPengajuan;
 use App\Http\Controllers\Controller;
-use App\Models\DataUsulan;
 use App\Models\DokumenIdentitas;
 use App\Models\KartuKeluarga;
 use App\Models\PengajuanPendataan;
@@ -20,6 +19,7 @@ use App\Services\Nik\DokumenIdentitasGuard;
 use App\Services\Nik\NikGuard;
 use App\Services\Notifikasi\NotifikasiService;
 use App\Services\Ocr\OcrService;
+use App\Services\Pendataan\DataUsulanService;
 use App\Support\AlamatKtpBuilder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -145,8 +145,17 @@ class PendataanOtomatisController extends Controller
         DokumenIdentitasGuard $dokumenGuard,
         NotifikasiService $notifikasiService,
         OcrService $ocrService,
+        DataUsulanService $dataUsulanService,
     ): RedirectResponse {
         $wizard = (array) session('pendataan_otomatis', []);
+        if ($request->input('status_hunian') === 'Tetap' && $request->input('role_kk') === 'Anggota') {
+            $request->merge([
+                'status_perkawinan' => $request->input('status_perkawinan') ?: 'Belum Kawin',
+                'kewarganegaraan' => $request->input('kewarganegaraan') ?: 'WNI',
+                'golongan_darah' => $request->input('golongan_darah') ?: '-',
+            ]);
+        }
+
         $validated = $request->validate([
             'id_wilayah' => ['required', 'integer', Rule::exists('wilayah', 'id_wilayah')->whereNull('deleted_at')],
             'status_hunian' => ['required', Rule::in(['Tetap', 'Kos', 'Kontrak'])],
@@ -196,13 +205,15 @@ class PendataanOtomatisController extends Controller
         }
 
         $jenisDokumen = JenisDokumen::from((string) $validated['jenis_dokumen']);
+        $kategoriPenghuni = $validated['kategori_penghuni'] ?? null;
         if (
-            ($jenisDokumen === JenisDokumen::KTM && $validated['kategori_penghuni'] !== 'Mahasiswa')
-            || ($jenisDokumen === JenisDokumen::SIM && $validated['kategori_penghuni'] !== null && $validated['kategori_penghuni'] !== 'Pekerja')
+            ($jenisDokumen === JenisDokumen::KTM && $kategoriPenghuni !== 'Mahasiswa')
+            || ($jenisDokumen === JenisDokumen::SIM && $kategoriPenghuni !== null && $kategoriPenghuni !== 'Pekerja')
         ) {
             return back()->withErrors(['jenis_dokumen' => 'Jenis dokumen tidak sesuai kategori penghuni.']);
         }
 
+        $anggotaTetap = $validated['status_hunian'] === 'Tetap' && $validated['role_kk'] === 'Anggota';
         $fieldKondisional = match ($jenisDokumen) {
             JenisDokumen::KTP => [
                 'nim' => null,
@@ -216,13 +227,13 @@ class PendataanOtomatisController extends Controller
                 'nim' => null,
                 'jurusan' => null,
                 'kampus' => null,
-                'kewarganegaraan' => null,
+                'kewarganegaraan' => $anggotaTetap ? ($validated['kewarganegaraan'] ?? 'WNI') : null,
                 'alamat_ktp' => null,
             ],
             JenisDokumen::KTM => [
                 'nik' => null,
-                'golongan_darah' => null,
-                'kewarganegaraan' => null,
+                'golongan_darah' => $anggotaTetap ? ($validated['golongan_darah'] ?? '-') : null,
+                'kewarganegaraan' => $anggotaTetap ? ($validated['kewarganegaraan'] ?? 'WNI') : null,
                 'nomor_sim' => null,
                 'golongan_sim' => null,
                 'alamat_ktp' => null,
@@ -279,8 +290,9 @@ class PendataanOtomatisController extends Controller
             $ocrService,
             $request,
             $alamatKtp,
+            $dataUsulanService,
         ): array {
-            return DB::transaction(function () use ($validated, $jenis, $jenisDokumen, $nomorDokumen, $nik, $ocrService, $request, $alamatKtp): array {
+            return DB::transaction(function () use ($validated, $jenis, $jenisDokumen, $nomorDokumen, $nik, $ocrService, $request, $alamatKtp, $dataUsulanService): array {
                 if (is_string($nik) && $nik !== '') {
                     app(NikGuard::class)->pastikanBelumAda($nik);
                 }
@@ -321,25 +333,24 @@ class PendataanOtomatisController extends Controller
                     'access_token_expired_at' => now()->addDays(30),
                 ]);
 
-                DataUsulan::create([
-                    'id_pengajuan' => $pengajuan->id_pengajuan,
+                $dataUsulanService->simpan($pengajuan, [
                     'nik' => $nik ?: null,
-                    'nama_lengkap_usulan' => $validated['nama_lengkap'],
-                    'tempat_lahir_usulan' => $validated['tempat_lahir'],
-                    'tanggal_lahir_usulan' => $validated['tanggal_lahir'],
-                    'jenis_kelamin_usulan' => $validated['jenis_kelamin'],
-                    'status_perkawinan_usulan' => $validated['status_perkawinan'],
+                    'nama_lengkap' => $validated['nama_lengkap'],
+                    'tempat_lahir' => $validated['tempat_lahir'],
+                    'tanggal_lahir' => $validated['tanggal_lahir'],
+                    'jenis_kelamin' => $validated['jenis_kelamin'],
+                    'status_perkawinan' => $validated['status_perkawinan'],
                     'status_hunian' => $validated['status_hunian'],
-                    'kampus_usulan' => $validated['kampus'] ?? null,
+                    'kampus' => $validated['kampus'] ?? null,
                     'kategori_penghuni' => $validated['kategori_penghuni'] ?? null,
                     'program_studi' => $validated['program_studi'] ?? null,
                     'pekerjaan' => $validated['pekerjaan'] ?? null,
                     'organisasi_perusahaan' => $validated['organisasi_perusahaan'] ?? null,
-                    'keterangan_kamar_usulan' => $validated['keterangan_kamar'] ?? null,
+                    'keterangan_kamar' => $validated['keterangan_kamar'] ?? null,
                     'kk_tujuan' => $kkTarget?->id_kk,
                     'wilayah_usulan' => $wilayah->id_wilayah,
-                    'role_kk_usulan' => $validated['role_kk'],
-                    'nomor_kk_usulan' => $validated['pilihan_kk'] === 'baru' ? ($validated['nomor_kk'] ?? null) : null,
+                    'role_kk' => $validated['role_kk'],
+                    'nomor_kk' => $validated['pilihan_kk'] === 'baru' ? ($validated['nomor_kk'] ?? null) : null,
                     'golongan_darah' => $validated['golongan_darah'] ?? null,
                     'kewarganegaraan' => $validated['kewarganegaraan'] ?? null,
                     'nim' => $validated['nim'] ?? null,

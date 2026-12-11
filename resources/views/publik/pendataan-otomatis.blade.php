@@ -3,21 +3,51 @@
 @section('title', 'Pendataan Otomatis')
 
 @section('content')
-    <section class="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
-        <a href="{{ route('beranda') }}" class="text-sm font-bold text-[#0B4677] hover:underline">&larr; Kembali ke beranda</a>
+    @php
+        $tahapAktif = ! $alamatDipilih
+            ? 1
+            : (! $statusHunian || (($statusHunian === 'Tetap' && ! $pilihan) || (in_array($statusHunian, ['Kos', 'Kontrak'], true) && ! $kategoriPenghuni)) || ($statusHunian === 'Tetap' && ! session('pendataan_otomatis.konfirmasi')) ? 2 : 4);
+        $tahapan = [1 => 'Alamat', 2 => 'Hunian & KK', 3 => 'Identitas', 4 => 'Tinjau & kirim'];
+    @endphp
 
+    <section class="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
+        <div class="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+            <div>
+                <a href="{{ route('beranda') }}" class="text-sm font-bold text-[#0B4677] hover:underline">&larr; Kembali ke beranda</a>
+                <p class="mt-5 text-xs font-bold uppercase tracking-[0.16em] text-[#0B4677]">Pendataan Otomatis</p>
+                <h1 class="mt-2 text-3xl font-bold tracking-tight text-slate-950 sm:text-4xl">Ajukan pendataan warga</h1>
+                <p class="mt-3 max-w-2xl text-base leading-7 text-slate-600">Ikuti langkahnya, verifikasi hasil OCR, lalu kirim pengajuan untuk divalidasi Ketua RT.</p>
+            </div>
+            <span class="inline-flex min-h-9 items-center rounded-full bg-[#F5EBD8] px-3.5 py-1 text-xs font-bold text-[#0B4677]">Langkah {{ $tahapAktif }} dari 4</span>
+        </div>
         @if (session('pengajuan_berhasil'))
             @php($pengajuanBerhasil = session('pengajuan_berhasil'))
-            <div class="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900" role="status">
+            @php($kodePengajuan = (string) data_get($pengajuanBerhasil, 'kode_pengajuan'))
+            @php($tokenPelacakan = (string) session('token_pelacakan'))
+            <div class="mt-5 mb-8 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900" role="status">
                 <p class="font-bold">Pengajuan berhasil dikirim.</p>
-                <p class="mt-2 text-sm">Kode pengajuan: <strong>{{ data_get($pengajuanBerhasil, 'kode_pengajuan') }}</strong></p>
-                <p class="mt-2 break-all text-sm">Token akses: <strong>{{ session('token_pelacakan') }}</strong></p>
-                <p class="mt-2 text-xs">Simpan token ini dengan aman. Token tidak akan ditampilkan sebagai data publik.</p>
+                <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                    <div class="rounded-xl border border-emerald-200 bg-white/70 p-3">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">Kode pengajuan</p>
+                        <div class="mt-1 flex items-center gap-2">
+                            <strong class="min-w-0 break-all text-sm">{{ $kodePengajuan }}</strong>
+                            <button type="button" data-salin-nilai="{{ $kodePengajuan }}" class="shrink-0 rounded-lg border border-[#0B4677] px-2.5 py-1.5 text-xs font-bold text-[#0B4677] hover:bg-[#EAF2F8]">Salin</button>
+                        </div>
+                    </div>
+                    <div class="rounded-xl border border-emerald-200 bg-white/70 p-3">
+                        <p class="text-xs font-semibold uppercase tracking-wide text-emerald-700">Token akses</p>
+                        <div class="mt-1 flex items-center gap-2">
+                            <strong class="min-w-0 break-all text-sm tracking-widest" aria-label="Token akses disembunyikan">{{ str_repeat('*', 12) }}</strong>
+                            <button type="button" data-salin-nilai="{{ $tokenPelacakan }}" class="shrink-0 rounded-lg border border-[#0B4677] px-2.5 py-1.5 text-xs font-bold text-[#0B4677] hover:bg-[#EAF2F8]">Salin</button>
+                        </div>
+                    </div>
+                </div>
+                <p class="mt-3 text-xs">Simpan kode dan token ini dengan aman untuk melacak pengajuan.</p>
             </div>
         @endif
 
         @if ($errors->any())
-            <div class="mt-5 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800" role="alert">
+            <div data-feedback-error class="mt-5 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-800" role="alert">
                 <p class="font-bold">Periksa kembali isian berikut:</p>
                 <ul class="mt-2 list-disc pl-5">
                     @foreach ($errors->all() as $error)
@@ -27,22 +57,23 @@
             </div>
         @endif
 
-        <header class="mt-5">
-            <p class="text-sm font-bold uppercase tracking-wide text-[#0B4677]">Pendataan Otomatis</p>
-            <h1 class="mt-2 text-3xl font-bold text-slate-950 sm:text-4xl">Ajukan pendataan warga</h1>
-            <p class="mt-3 max-w-2xl leading-7 text-slate-600">Ikuti langkahnya, verifikasi hasil OCR, lalu kirim pengajuan untuk divalidasi Ketua RT.</p>
-        </header>
-
-        <ol class="mt-8 grid gap-3 sm:grid-cols-4" aria-label="Tahapan pendataan">
-            @foreach ([1 => 'Alamat', 2 => 'Pilihan KK', 3 => 'Identitas', 4 => 'Tinjau & kirim'] as $nomor => $label)
-                <li class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-600"><span class="mr-2 grid size-7 inline-grid place-items-center rounded-full bg-[#EAF2F8] text-[#0B4677]">{{ $nomor }}</span>{{ $label }}</li>
+        <ol class="mb-8 flex gap-2 overflow-x-auto pb-1" aria-label="Tahapan pendataan">
+            @foreach ($tahapan as $nomor => $label)
+                @php($selesai = $nomor < $tahapAktif)
+                @php($aktif = $nomor === $tahapAktif)
+                <li class="flex min-w-[9rem] flex-1 items-center gap-3 rounded-2xl border px-4 py-3 text-sm font-bold {{ $aktif ? 'border-[#0B4677] bg-[#F5EBD8] text-[#0B4677] shadow-sm' : ($selesai ? 'border-[#C7DBEA] bg-[#EAF2F8] text-[#0B4677]' : 'border-slate-200 bg-white text-slate-500') }}">
+                    <span class="grid size-8 shrink-0 place-items-center rounded-full {{ $aktif ? 'bg-[#0B4677] text-white' : ($selesai ? 'bg-white text-[#0B4677]' : 'bg-slate-100 text-slate-500') }}">{{ $selesai ? '✓' : $nomor }}</span>
+                    <span class="whitespace-nowrap">{{ $label }}</span>
+                </li>
             @endforeach
         </ol>
 
+        <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
+            <div>
         @if (! $alamatDipilih)
             <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
                 <h2 class="text-xl font-bold text-slate-950">1. Pilih alamat tempat tinggal</h2>
-                <form method="POST" action="{{ route('pendataan-otomatis.pilih-alamat') }}" class="mt-5 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
+                <form method="POST" action="{{ route('pendataan-otomatis.pilih-alamat') }}" class="mt-5 grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end" data-feedback-loading>
                     @csrf
                     <div>
                         <label for="id_wilayah" class="mb-2 block text-sm font-semibold text-slate-700">Alamat</label>
@@ -60,7 +91,7 @@
             <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
                 <h2 class="text-xl font-bold text-slate-950">2. Pilih status hunian</h2>
                 <p class="mt-2 text-sm text-slate-600">{{ $alamatDipilih->nama_jalan }} No. {{ $alamatDipilih->nomor_rumah }}, RT {{ $alamatDipilih->rt }}/RW {{ $alamatDipilih->rw }}</p>
-                <form method="POST" action="{{ route('pendataan-otomatis.pilih-status-hunian') }}" class="mt-5 grid gap-3 sm:grid-cols-3">
+                <form method="POST" action="{{ route('pendataan-otomatis.pilih-status-hunian') }}" class="mt-5 grid gap-3 sm:grid-cols-3" data-feedback-loading>
                     @csrf
                     @foreach (['Tetap' => 'Penduduk tetap', 'Kos' => 'Penghuni kos', 'Kontrak' => 'Penghuni kontrakan'] as $nilai => $label)
                         <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4">
@@ -68,13 +99,13 @@
                             <span><strong>{{ $label }}</strong></span>
                         </label>
                     @endforeach
-                    <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white sm:col-span-3">Lanjut</button>
+                    <button type="submit" data-cegah-ganda class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white sm:col-span-3">Lanjut</button>
                 </form>
             </section>
         @elseif (in_array($statusHunian, ['Kos', 'Kontrak'], true) && ! $kategoriPenghuni)
             <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
                 <h2 class="text-xl font-bold text-slate-950">3. Pilih kategori penghuni</h2>
-                <form method="POST" action="{{ route('pendataan-otomatis.pilih-kategori') }}" class="mt-5 grid gap-3 sm:grid-cols-2">
+                <form method="POST" action="{{ route('pendataan-otomatis.pilih-kategori') }}" class="mt-5 grid gap-3 sm:grid-cols-2" data-feedback-loading>
                     @csrf
                     @foreach (['Mahasiswa' => 'Mahasiswa', 'Pekerja' => 'Pekerja'] as $nilai => $label)
                         <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4">
@@ -82,14 +113,14 @@
                             <span><strong>{{ $label }}</strong></span>
                         </label>
                     @endforeach
-                    <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white sm:col-span-2">Lanjut</button>
+                    <button type="submit" data-cegah-ganda class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white sm:col-span-2">Lanjut</button>
                 </form>
             </section>
         @elseif ($statusHunian === 'Tetap' && ! $pilihan)
             <section class="mt-6 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6">
                 <h2 class="text-xl font-bold text-slate-950">2. Pilih keluarga</h2>
                 <p class="mt-2 text-sm text-slate-600">{{ $alamatDipilih->nama_jalan }} No. {{ $alamatDipilih->nomor_rumah }}, RT {{ $alamatDipilih->rt }}/RW {{ $alamatDipilih->rw }}</p>
-                <form method="POST" action="{{ route('pendataan-otomatis.pilih-kk') }}" class="mt-5 grid gap-4">
+                <form method="POST" action="{{ route('pendataan-otomatis.pilih-kk') }}" class="mt-5 grid gap-4" data-feedback-loading>
                     @csrf
                     <label class="flex cursor-pointer gap-3 rounded-xl border border-slate-200 p-4">
                         <input type="radio" name="pilihan_kk" value="existing" required class="mt-1 size-4 accent-[#0B4677]">
@@ -126,7 +157,7 @@
                 <h2 class="text-xl font-bold text-slate-950">Konfirmasi pilihan</h2>
                 @if ($pilihan === 'existing')
                     <p class="mt-2 text-sm text-slate-600">KK tujuan: <strong>{{ $kkDipilih?->nomor_kk ?: 'Belum memiliki nomor KK' }}</strong></p>
-                    <form method="POST" action="{{ route('pendataan-otomatis.konfirmasi-kk') }}" class="mt-5">
+                    <form method="POST" action="{{ route('pendataan-otomatis.konfirmasi-kk') }}" class="mt-5" data-feedback-loading>
                         @csrf
                         <label class="flex cursor-pointer items-start gap-3 rounded-xl border border-slate-200 p-4">
                             <input type="checkbox" name="konfirmasi_keanggotaan" value="on" required class="mt-1 size-4 accent-[#0B4677]">
@@ -136,7 +167,7 @@
                     </form>
                 @else
                     <p class="mt-2 text-sm text-slate-600">Anda akan membuat pengajuan KK baru.</p>
-                    <form method="POST" action="{{ route('pendataan-otomatis.konfirmasi-kk') }}" class="mt-5">
+                    <form method="POST" action="{{ route('pendataan-otomatis.konfirmasi-kk') }}" class="mt-5" data-feedback-loading>
                         @csrf
                         <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Lanjut tanpa KK</button>
                     </form>
@@ -229,10 +260,12 @@
                                 <input type="text" name="program_studi" maxlength="150" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
                             </label>
                         @endif
-                        @if ($kategoriPenghuni === 'Pekerja')
+                        <div id="field-pekerjaan" data-kategori="{{ $kategoriPenghuni }}" @if ($kategoriPenghuni !== 'Pekerja') hidden @endif>
                             <label>Pekerjaan
                                 <input type="text" name="pekerjaan" maxlength="150" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
                             </label>
+                        </div>
+                        @if ($kategoriPenghuni === 'Pekerja')
                             <label>Organisasi / perusahaan
                                 <input type="text" name="organisasi_perusahaan" maxlength="150" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
                             </label>
@@ -294,5 +327,19 @@
                 <button type="submit" data-cegah-ganda class="min-h-12 w-full rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Kirim Pengajuan</button>
             </form>
         @endif
+            </div>
+
+            <aside class="h-fit rounded-3xl border border-[#E8D9BC] bg-[#F5EBD8]/60 p-5 lg:sticky lg:top-24" aria-label="Ringkasan pilihan">
+                <p class="text-xs font-bold uppercase tracking-[0.16em] text-[#0B4677]">Ringkasan</p>
+                <h2 class="mt-2 text-lg font-bold text-slate-950">Pilihan Anda</h2>
+                <dl class="mt-5 space-y-4 text-sm">
+                    <div><dt class="text-slate-600">Alamat</dt><dd class="mt-1 font-semibold text-slate-950">{{ $alamatDipilih ? $alamatDipilih->nama_jalan.' No. '.$alamatDipilih->nomor_rumah : 'Belum dipilih' }}</dd></div>
+                    <div><dt class="text-slate-600">Status hunian</dt><dd class="mt-1 font-semibold text-slate-950">{{ $statusHunian ?: 'Belum dipilih' }}</dd></div>
+                    @if ($kategoriPenghuni)<div><dt class="text-slate-600">Kategori</dt><dd class="mt-1 font-semibold text-slate-950">{{ $kategoriPenghuni }}</dd></div>@endif
+                    @if ($pilihan)<div><dt class="text-slate-600">Tujuan KK</dt><dd class="mt-1 font-semibold text-slate-950">{{ $pilihan === 'existing' ? ($kkDipilih?->nomor_kk ?: 'KK tersedia') : 'KK baru' }}</dd></div>@endif
+                </dl>
+                <div class="mt-6 border-t border-[#E8D9BC] pt-4 text-sm text-slate-700"><span class="font-bold text-[#0B4677]">Tahap {{ $tahapAktif }}</span> dari 4 sedang dikerjakan.</div>
+            </aside>
+        </div>
     </section>
 @endsection
