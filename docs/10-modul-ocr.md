@@ -84,8 +84,8 @@ python scripts/init_ocr_service_key.py --env-file .env
 
 ## Timeout: keputusan vs konfigurasi
 
-[TERVERIFIKASI] Konfigurasi Laravel menggunakan default 25 detik (`config/ocr.php:5-11`); `OcrClient` menghitung deadline total percobaan dari nilai tersebut (`app/Services/Ocr/OcrClient.php:57-113`). FastAPI juga default `OCR_MAX_SECONDS=25` (`../fast-api/src/ocr/config.py:11-20`) dan README menyatakan timeout 25 detik (`../fast-api/README.md:178-180`).
+[TERVERIFIKASI] Konfigurasi Laravel memakai default 60 detik (`config/ocr.php:5-11`); `OcrClient` menghitung deadline total percobaan dari nilai tersebut (`app/Services/Ocr/OcrClient.php:57-113`). FastAPI juga memakai default `OCR_MAX_SECONDS=60` (`../fast-api/src/ocr/config.py:11-20`), dan nginx memberi `fastcgi_read_timeout 75s` agar tidak memutus lebih awal.
 
-[ASUMSI - PERLU KONFIRMASI] Pemilik menyatakan menginginkan 30 detik. Nilai runtime `.env` tidak diperiksa; karena itu dokumentasi hanya dapat menyimpulkan bahwa **default source berbeda dari keputusan 30 detik**, bukan memastikan nilai deploy saat ini.
+[TERVERIFIKASI] Nilai runtime Docker disamakan lewat `OCR_TIMEOUT=60` dan `OCR_MAX_SECONDS=60` di `rt-ocr-compose/.env`. Kenaikan dari 25 detik diperlukan karena inferensi KTP pada CPU ini dapat memakan ~30 detik; batas lama memotong respons sebelum selesai.
 
 Selanjutnya: [Keamanan dan keterbatasan](11-keamanan-dan-keterbatasan.md).

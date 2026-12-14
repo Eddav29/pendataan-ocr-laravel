@@ -120,7 +120,12 @@ class PengolahGambar
             return;
         }
 
-        $metadata = @exif_read_data($jalur, 'IFD0', true, false);
+        try {
+            $metadata = @exif_read_data($jalur, 'IFD0', true, false);
+        } catch (Throwable) {
+            return;
+        }
+
         $orientasi = is_array($metadata)
             ? (int) ($metadata['IFD0']['Orientation'] ?? $metadata['Orientation'] ?? 1)
             : 1;

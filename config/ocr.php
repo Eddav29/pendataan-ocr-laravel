@@ -5,7 +5,7 @@ declare(strict_types=1);
 return [
     'url' => env('OCR_SERVICE_URL'),
     'service_key' => env('OCR_SERVICE_KEY'),
-    'timeout' => max(1, (int) env('OCR_TIMEOUT', 25)),
+    'timeout' => max(1, (int) env('OCR_TIMEOUT', 60)),
     'connect_timeout' => 5,
     'retries' => (int) env('OCR_RETRIES', 1),
     'retry_delay_ms' => (int) env('OCR_RETRY_DELAY_MS', 1000),

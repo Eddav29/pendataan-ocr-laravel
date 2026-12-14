@@ -12,7 +12,7 @@ class KonfigurasiTest extends TestCase
 {
     public function test_ocr_settings_use_the_expected_defaults(): void
     {
-        $this->assertSame(25, config('ocr.timeout'));
+        $this->assertSame(60, config('ocr.timeout'));
         $this->assertSame(0.60, config('ocr.min_confidence'));
     }
 
