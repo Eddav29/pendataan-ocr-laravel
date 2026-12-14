@@ -90,9 +90,15 @@ FastAPI berada di repository `fast-api/` terpisah. README-nya menjelaskan Python
 Ada dua cara menjalankan sistem saat pengembangan:
 
 1. **Native**: Laravel, FastAPI, dan Vite dijalankan dari terminal masing-masing. Setiap terminal FastAPI baru harus mengaktifkan `.venv` kembali.
-2. **Docker Compose**: gunakan repository `../rt-ocr-compose/`. Cara ini menjalankan seluruh stack dalam jaringan Docker. Laravel dibuka melalui `http://127.0.0.1:8081`; FastAPI biasanya internal dan hanya dibuka pada `http://127.0.0.1:8001/docs` saat override debug aktif.
+2. **Docker Compose**: gunakan repository `../rt-ocr-compose/`. Jalankan dari direktori tersebut dengan dua file agar konfigurasi lokal terbaca konsisten:
 
-Gunakan satu runtime FastAPI pada satu port. Jika FastAPI native masih memakai port `8000` atau `8001`, Docker dapat gagal membuka port atau Swagger memakai key dari lingkungan yang berbeda. API key tidak ditulis di README; gunakan `.env` lokal dan helper generator pada repository Compose.
+```powershell
+docker compose -f compose.yaml -f compose.override.yaml up -d
+```
+
+Laravel dibuka melalui `http://127.0.0.1:8081`, sedangkan FastAPI lokal/dev melalui satu port `http://127.0.0.1:8001/docs`. Override lokal menetapkan `ENVIRONMENT=local` hanya untuk mengaktifkan dokumentasi FastAPI; konfigurasi production tidak membuka port FastAPI dan mematikan `/docs`.
+
+Gunakan satu runtime FastAPI pada satu port. Jangan menjalankan FastAPI native bersamaan dengan port Docker `8001`, karena Docker dapat gagal membuka port atau Swagger memakai key dari lingkungan yang berbeda. API key tidak ditulis di README; gunakan environment lokal dan helper generator pada repository Compose.
 
 ## Pengujian
 
