@@ -325,3 +325,42 @@ test('secretary identity document downloads are private and logged', function ()
     expect(json_encode(LogAktivitas::query()->where('aksi', 'dokumen_identitas.diunduh')->firstOrFail()->nilai_baru))
         ->not->toContain('9999999999999999');
 });
+
+test('secretary search returns only active warga accounts linked to a penduduk', function () {
+    $ketua = User::factory()->ketuaRt()->create(['status_aktif' => StatusAkun::Aktif]);
+    $penduduk = Penduduk::factory()->create(['nik' => '3573011234567890']);
+    $calon = User::factory()->create([
+        'role_user' => RoleUser::Warga,
+        'status_aktif' => StatusAkun::Aktif,
+        'id_penduduk' => $penduduk->id_penduduk,
+        'nama' => 'Calon Sekretaris',
+    ]);
+    User::factory()->create(['status_aktif' => StatusAkun::MenungguPersetujuan, 'id_penduduk' => Penduduk::factory()]);
+    User::factory()->create(['status_aktif' => StatusAkun::Aktif, 'id_penduduk' => null]);
+    User::factory()->sekretaris()->create();
+
+    $response = $this->actingAs($ketua)
+        ->getJson(route('ketua-rt.sekretaris.cari-penduduk', ['q' => 'Calon']))
+        ->assertOk();
+
+    expect($response->json('data'))->toHaveCount(1)
+        ->and($response->json('data.0.id'))->toBe($calon->id_user)
+        ->and($response->json('data.0.keterangan'))->toContain('3573************')
+        ->and($response->json('data.0.keterangan'))->not->toContain('3573011234567890');
+
+    $this->withSession(['wajib_ganti_kata_sandi' => false, 'session_version' => 0])
+        ->actingAs(User::factory()->create(['id_penduduk' => Penduduk::factory()]))
+        ->getJson(route('ketua-rt.sekretaris.cari-penduduk'))
+        ->assertForbidden();
+});
+
+test('secretary page has add dialog with resident combobox', function () {
+    $ketua = User::factory()->ketuaRt()->create(['status_aktif' => StatusAkun::Aktif]);
+
+    $this->actingAs($ketua)->get(route('ketua-rt.sekretaris.index'))
+        ->assertOk()
+        ->assertSee('Tambah Sekretaris')
+        ->assertSee('data-combobox', false)
+        ->assertSee(route('ketua-rt.sekretaris.cari-penduduk'), false)
+        ->assertSee('name="kata_sandi_saat_ini"', false);
+});

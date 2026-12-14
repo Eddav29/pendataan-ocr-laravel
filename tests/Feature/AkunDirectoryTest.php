@@ -69,7 +69,7 @@ class AkunDirectoryTest extends TestCase
         User::factory()->create(['id_penduduk' => $penduduk->id_penduduk]);
     }
 
-    public function test_account_detail_is_read_only_and_omits_password_hash(): void
+    public function test_account_detail_shows_edit_action_and_omits_password_hash(): void
     {
         $ketua = User::factory()->ketuaRt()->create();
         $penduduk = Penduduk::factory()->create(['nama_lengkap' => 'Penduduk Detail Sintetis']);
@@ -87,12 +87,13 @@ class AkunDirectoryTest extends TestCase
             ->assertSee('detail@example.test')
             ->assertSee('Nonaktif')
             ->assertSee('Penduduk Detail Sintetis')
-            ->assertSee('Informasi akun bersifat hanya-baca.')
+            ->assertSee('Edit akun')
             ->assertDontSee('password_hash')
             ->assertDontSee($akun->getAuthPassword());
 
-        $this->assertFalse(Route::has('ketua-rt.akun.update'));
-        $this->assertFalse(Route::has('ketua-rt.akun.destroy'));
+        $this->assertTrue(Route::has('ketua-rt.akun.edit'));
+        $this->assertTrue(Route::has('ketua-rt.akun.update'));
+        $this->assertTrue(Route::has('ketua-rt.akun.destroy'));
         $this->assertFalse(Route::has('ketua-rt.akun.activate'));
     }
 }

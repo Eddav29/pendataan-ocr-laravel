@@ -11,6 +11,9 @@ use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Audit\AuditLogger;
 use App\Services\Auth\KataSandiService;
+use App\Support\Masker;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,6 +42,56 @@ class SekretarisController extends Controller
                 ->whereHas('penduduk')
                 ->orderBy('nama')
                 ->get(),
+        ]);
+    }
+
+    public function cariPenduduk(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+        ]);
+        $kataCari = trim((string) ($validated['q'] ?? ''));
+
+        if (mb_strlen($kataCari) < 2) {
+            return response()->json(['data' => []]);
+        }
+
+        $pola = '%'.$kataCari.'%';
+
+        $daftar = User::query()
+            ->select(['id_user', 'nama', 'email', 'id_penduduk'])
+            ->with(['penduduk' => static fn ($query) => $query->select(['id_penduduk', 'nama_lengkap', 'nik', 'id_kk'])
+                ->with(['kartuKeluarga:id_kk,id_wilayah', 'kartuKeluarga.wilayah:id_wilayah,nama_jalan,nomor_rumah,blok,rt,rw'])])
+            ->where('role_user', RoleUser::Warga)
+            ->where('status_aktif', StatusAkun::Aktif)
+            ->whereNotNull('id_penduduk')
+            ->whereHas('penduduk')
+            ->where(static function (Builder $query) use ($pola): void {
+                $query->where('nama', 'like', $pola)
+                    ->orWhere('email', 'like', $pola)
+                    ->orWhereHas('penduduk', static function (Builder $penduduk) use ($pola): void {
+                        $penduduk->where('nama_lengkap', 'like', $pola)
+                            ->orWhere('nik', 'like', $pola);
+                    });
+            })
+            ->orderBy('nama')
+            ->limit(20)
+            ->get();
+
+        return response()->json([
+            'data' => $daftar->map(static function (User $calon): array {
+                $penduduk = $calon->penduduk;
+                $wilayah = $penduduk?->kartuKeluarga?->wilayah;
+                $alamat = $wilayah === null
+                    ? ''
+                    : trim($wilayah->nama_jalan.' No. '.$wilayah->nomor_rumah.($wilayah->blok !== null && $wilayah->blok !== '' ? ' Blok '.$wilayah->blok : ''));
+
+                return [
+                    'id' => $calon->id_user,
+                    'label' => $penduduk->nama_lengkap,
+                    'keterangan' => trim('NIK '.Masker::nik($penduduk->nik).' · '.$calon->email.($alamat !== '' ? ' · '.$alamat : '')),
+                ];
+            })->all(),
         ]);
     }
 
