@@ -248,7 +248,9 @@ const initialize = (table) => {
             const requestId = (table._requestId ?? 0) + 1;
             table._requestId = requestId;
             table._requestController = controller;
-            fetch(`${table.dataset.url}?${params.toString()}`, { headers: { Accept: 'application/json' }, signal: controller.signal })
+            const requestUrl = new URL(table.dataset.url, window.location.origin);
+            params.forEach((value, key) => requestUrl.searchParams.set(key, value));
+            fetch(requestUrl.toString(), { headers: { Accept: 'application/json' }, signal: controller.signal })
                 .then((response) => {
                     if (!response.ok) throw new Error('DataTable request failed');
                     return response.json();

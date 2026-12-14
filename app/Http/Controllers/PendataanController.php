@@ -8,7 +8,6 @@ use App\Enums\KategoriLog;
 use App\Enums\RoleUser;
 use App\Enums\StatusAkun;
 use App\Enums\StatusPengajuan;
-use App\Models\DataUsulan;
 use App\Models\DokumenIdentitas;
 use App\Models\KartuKeluarga;
 use App\Models\Penduduk;
@@ -20,6 +19,7 @@ use App\Services\Audit\AuditLogger;
 use App\Services\Nik\DokumenIdentitasGuard;
 use App\Services\Nik\NikGuard;
 use App\Services\Notifikasi\NotifikasiService;
+use App\Services\Pendataan\DataUsulanService;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -57,6 +57,7 @@ class PendataanController extends Controller
         NikGuard $nikGuard,
         DokumenIdentitasGuard $dokumenGuard,
         NotifikasiService $notifikasiService,
+        DataUsulanService $dataUsulanService,
     ): RedirectResponse {
         $user = $request->user();
         abort_unless($user instanceof User, 401);
@@ -109,8 +110,8 @@ class PendataanController extends Controller
             $kkTarget = null;
         }
 
-        $buatPengajuan = function () use ($validated, $wilayah, $jenis, $kkTarget): PengajuanPendataan {
-            return DB::transaction(function () use ($validated, $wilayah, $jenis, $kkTarget): PengajuanPendataan {
+        $buatPengajuan = function () use ($validated, $wilayah, $jenis, $kkTarget, $dataUsulanService): PengajuanPendataan {
+            return DB::transaction(function () use ($validated, $wilayah, $jenis, $kkTarget, $dataUsulanService): PengajuanPendataan {
                 $wilayahTerkunci = Wilayah::query()
                     ->whereKey($wilayah->id_wilayah)
                     ->lockForUpdate()
@@ -129,21 +130,20 @@ class PendataanController extends Controller
                         : null,
                 ]);
 
-                DataUsulan::create([
-                    'id_pengajuan' => $pengajuan->id_pengajuan,
+                $dataUsulanService->simpan($pengajuan, [
                     'nik' => $validated['nik'],
-                    'nama_lengkap_usulan' => $validated['nama_lengkap'],
-                    'tempat_lahir_usulan' => $validated['tempat_lahir'],
-                    'tanggal_lahir_usulan' => $validated['tanggal_lahir'],
-                    'jenis_kelamin_usulan' => $validated['jenis_kelamin'],
-                    'status_perkawinan_usulan' => $validated['status_perkawinan'],
+                    'nama_lengkap' => $validated['nama_lengkap'],
+                    'tempat_lahir' => $validated['tempat_lahir'],
+                    'tanggal_lahir' => $validated['tanggal_lahir'],
+                    'jenis_kelamin' => $validated['jenis_kelamin'],
+                    'status_perkawinan' => $validated['status_perkawinan'],
                     'status_hunian' => $validated['status_hunian'],
-                    'kampus_usulan' => $validated['kampus'] ?? null,
-                    'keterangan_kamar_usulan' => $validated['keterangan_kamar'] ?? null,
+                    'kampus' => $validated['kampus'] ?? null,
+                    'keterangan_kamar' => $validated['keterangan_kamar'] ?? null,
                     'kk_tujuan' => $kkTarget,
                     'wilayah_usulan' => $wilayahTerkunci->id_wilayah,
-                    'role_kk_usulan' => $validated['role_kk'],
-                    'nomor_kk_usulan' => $validated['nomor_kk'] ?? null,
+                    'role_kk' => $validated['role_kk'],
+                    'nomor_kk' => $validated['nomor_kk'] ?? null,
                     'golongan_darah' => $validated['golongan_darah'] ?? null,
                     'kewarganegaraan' => $validated['kewarganegaraan'] ?? null,
                     'berlaku_sampai' => $validated['berlaku_sampai'] ?? null,

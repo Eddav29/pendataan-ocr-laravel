@@ -8,17 +8,19 @@
             <h1 class="text-2xl font-bold">{{ __('pendataan.ui.masuk_judul', [], 'id') }}</h1>
             <p class="text-slate-600">{{ __('pendataan.ui.masuk_ringkasan', [], 'id') }}</p>
         </div>
-        <form method="POST" action="{{ route('login.proses') }}" class="grid gap-4">
+        <form method="POST" action="{{ route('login.proses') }}" class="grid gap-4" data-feedback-loading>
             @csrf
             @if ($errors->any())
-                <x-ui.alert tipe="galat">
+                <div data-feedback-error>
+                    <x-ui.alert tipe="galat">
                     <p class="font-semibold">{{ __('pendataan.ui.ringkasan_galat', [], 'id') }}</p>
                     <ul class="mt-2 list-disc pl-5">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
                         @endforeach
                     </ul>
-                </x-ui.alert>
+                    </x-ui.alert>
+                </div>
             @endif
             <x-form.input
                 name="email"
@@ -35,7 +37,7 @@
                 autocomplete="current-password"
                 :required="true"
             />
-            <button type="submit" data-cegah-ganda class="min-h-11 rounded-lg bg-blue-700 px-5 font-bold text-white hover:bg-blue-800">
+            <button type="submit" data-cegah-ganda class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white transition-colors hover:bg-[#12385A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677] focus-visible:ring-offset-2">
                 {{ __('pendataan.ui.masuk_tombol', [], 'id') }}
             </button>
         </form>

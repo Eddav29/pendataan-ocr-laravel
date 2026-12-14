@@ -130,6 +130,23 @@ class TampilanTest extends TestCase
             ->assertSee('name="foto"', false);
     }
 
+    public function test_automatic_registration_form_offers_all_document_types_for_mahasiswa(): void
+    {
+        $wilayah = Wilayah::factory()->create();
+
+        $this->withSession([
+            'pendataan_otomatis' => [
+                'id_wilayah' => $wilayah->id_wilayah,
+                'status_hunian' => 'Kos',
+                'kategori_penghuni' => 'Mahasiswa',
+            ],
+        ])
+            ->get(route('pendataan-otomatis.create'))
+            ->assertOk()
+            ->assertSee('<option value="SIM">SIM</option>', false)
+            ->assertSee('<option value="KTM">KTM Polinema</option>', false);
+    }
+
     public function test_public_page_remains_available_to_authenticated_users(): void
     {
         $user = User::factory()->ketuaRt()->create(['status_aktif' => StatusAkun::Aktif]);

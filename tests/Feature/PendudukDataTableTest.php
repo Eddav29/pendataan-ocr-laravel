@@ -105,3 +105,16 @@ test('export penduduk hanya mengeluarkan field yang sudah dimasking', function (
         ->toContain('9000************')
         ->not->toContain('9000000000000002');
 });
+
+test('export penduduk menetralkan nilai yang dapat dianggap formula spreadsheet', function () {
+    $penduduk = Penduduk::factory()->create([
+        'nama_lengkap' => '=HYPERLINK("https://contoh.invalid")',
+    ]);
+
+    $response = $this->actingAs(ketuaRtUntukDataTable())
+        ->get(route('ketua-rt.penduduk.export', ['ids' => [$penduduk->id_penduduk]]));
+
+    expect($response->streamedContent())
+        ->toContain("'=HYPERLINK(")
+        ->not->toContain('"=HYPERLINK(');
+});

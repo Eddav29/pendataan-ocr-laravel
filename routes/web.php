@@ -44,6 +44,10 @@ Route::post('/ocr/ekstrak', [OcrController::class, 'ekstrak'])
 
 Route::controller(PendataanOtomatisController::class)->prefix('pendataan-otomatis')->group(function (): void {
     Route::get('/', 'create')->name('pendataan-otomatis.create');
+    Route::post('/kembali-alamat', 'kembaliKeAlamat')->name('pendataan-otomatis.kembali-alamat');
+    Route::post('/kembali-status-hunian', 'kembaliKeStatusHunian')->name('pendataan-otomatis.kembali-status-hunian');
+    Route::post('/kembali-kk', 'kembaliKeKk')->name('pendataan-otomatis.kembali-kk');
+    Route::post('/kembali-konfirmasi', 'kembaliKeKonfirmasi')->name('pendataan-otomatis.kembali-konfirmasi');
     Route::post('/pilih-alamat', 'pilihAlamat')->name('pendataan-otomatis.pilih-alamat');
     Route::post('/pilih-status-hunian', 'pilihStatusHunian')->name('pendataan-otomatis.pilih-status-hunian');
     Route::post('/pilih-kategori', 'pilihKategori')->name('pendataan-otomatis.pilih-kategori');
@@ -132,6 +136,9 @@ Route::middleware(['auth', 'akun.aktif', 'peran:KetuaRT,Sekretaris', 'sandi.awal
     Route::get('/ketua-rt/sekretaris', [SekretarisController::class, 'index'])
         ->middleware('peran:KetuaRT')
         ->name('ketua-rt.sekretaris.index');
+    Route::get('/ketua-rt/sekretaris/cari-penduduk', [SekretarisController::class, 'cariPenduduk'])
+        ->middleware(['peran:KetuaRT', 'throttle:30,1'])
+        ->name('ketua-rt.sekretaris.cari-penduduk');
     Route::post('/ketua-rt/sekretaris', [SekretarisController::class, 'store'])
         ->middleware('peran:KetuaRT')
         ->name('ketua-rt.sekretaris.store');
@@ -141,6 +148,27 @@ Route::middleware(['auth', 'akun.aktif', 'peran:KetuaRT,Sekretaris', 'sandi.awal
         ->name('ketua-rt.sekretaris.destroy');
     Route::get('/ketua-rt/akun', [AkunController::class, 'index'])
         ->name('ketua-rt.akun.index');
+    Route::get('/ketua-rt/akun/cari-penduduk', [AkunController::class, 'cariPenduduk'])
+        ->middleware('peran:KetuaRT')
+        ->name('ketua-rt.akun.cari-penduduk');
+    Route::get('/ketua-rt/akun/create', [AkunController::class, 'create'])
+        ->middleware('peran:KetuaRT')
+        ->name('ketua-rt.akun.create');
+    Route::post('/ketua-rt/akun', [AkunController::class, 'store'])
+        ->middleware('peran:KetuaRT')
+        ->name('ketua-rt.akun.store');
+    Route::get('/ketua-rt/akun/{idUser}/edit', [AkunController::class, 'edit'])
+        ->whereNumber('idUser')
+        ->middleware('peran:KetuaRT')
+        ->name('ketua-rt.akun.edit');
+    Route::put('/ketua-rt/akun/{idUser}', [AkunController::class, 'update'])
+        ->whereNumber('idUser')
+        ->middleware('peran:KetuaRT')
+        ->name('ketua-rt.akun.update');
+    Route::delete('/ketua-rt/akun/{idUser}', [AkunController::class, 'destroy'])
+        ->whereNumber('idUser')
+        ->middleware('peran:KetuaRT')
+        ->name('ketua-rt.akun.destroy');
     Route::get('/ketua-rt/akun/{idUser}', [AkunController::class, 'show'])
         ->whereNumber('idUser')
         ->name('ketua-rt.akun.show');

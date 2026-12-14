@@ -53,6 +53,40 @@ class PendataanOtomatisController extends Controller
         ]);
     }
 
+    public function kembaliKeAlamat(Request $request): RedirectResponse
+    {
+        $request->session()->forget('pendataan_otomatis');
+
+        return redirect()->route('pendataan-otomatis.create');
+    }
+
+    public function kembaliKeStatusHunian(Request $request): RedirectResponse
+    {
+        $wizard = (array) session('pendataan_otomatis', []);
+        unset($wizard['status_hunian'], $wizard['kategori_penghuni'], $wizard['pilihan_kk'], $wizard['id_kk'], $wizard['konfirmasi']);
+        $request->session()->put('pendataan_otomatis', $wizard);
+
+        return redirect()->route('pendataan-otomatis.create');
+    }
+
+    public function kembaliKeKk(Request $request): RedirectResponse
+    {
+        $wizard = (array) session('pendataan_otomatis', []);
+        unset($wizard['pilihan_kk'], $wizard['id_kk'], $wizard['konfirmasi']);
+        $request->session()->put('pendataan_otomatis', $wizard);
+
+        return redirect()->route('pendataan-otomatis.create');
+    }
+
+    public function kembaliKeKonfirmasi(Request $request): RedirectResponse
+    {
+        $wizard = (array) session('pendataan_otomatis', []);
+        unset($wizard['konfirmasi']);
+        $request->session()->put('pendataan_otomatis', $wizard);
+
+        return redirect()->route('pendataan-otomatis.create');
+    }
+
     public function pilihAlamat(Request $request): RedirectResponse
     {
         $validated = $request->validate([
@@ -205,13 +239,6 @@ class PendataanOtomatisController extends Controller
         }
 
         $jenisDokumen = JenisDokumen::from((string) $validated['jenis_dokumen']);
-        $kategoriPenghuni = $validated['kategori_penghuni'] ?? null;
-        if (
-            ($jenisDokumen === JenisDokumen::KTM && $kategoriPenghuni !== 'Mahasiswa')
-            || ($jenisDokumen === JenisDokumen::SIM && $kategoriPenghuni !== null && $kategoriPenghuni !== 'Pekerja')
-        ) {
-            return back()->withErrors(['jenis_dokumen' => 'Jenis dokumen tidak sesuai kategori penghuni.']);
-        }
 
         $anggotaTetap = $validated['status_hunian'] === 'Tetap' && $validated['role_kk'] === 'Anggota';
         $fieldKondisional = match ($jenisDokumen) {
@@ -221,12 +248,14 @@ class PendataanOtomatisController extends Controller
                 'nomor_sim' => null,
                 'golongan_sim' => null,
                 'kampus' => null,
+                'program_studi' => null,
             ],
             JenisDokumen::SIM => [
                 'nik' => null,
                 'nim' => null,
                 'jurusan' => null,
                 'kampus' => null,
+                'program_studi' => null,
                 'kewarganegaraan' => $anggotaTetap ? ($validated['kewarganegaraan'] ?? 'WNI') : null,
                 'alamat_ktp' => null,
             ],

@@ -217,7 +217,7 @@ test('alamat KTP disimpan terpisah dari alamat domisili', function () {
     );
 });
 
-test('KTP tetap memerlukan NIK dan KTM ditolak untuk kategori pekerja', function () {
+test('KTP tetap memerlukan NIK dan KTM diterima untuk kategori pekerja', function () {
     $alamat = Wilayah::factory()->create();
 
     $this->withSession([
@@ -267,7 +267,9 @@ test('KTP tetap memerlukan NIK dan KTM ditolak untuk kategori pekerja', function
             'password' => 'Password123!',
             'password_confirmation' => 'Password123!',
         ])
-        ->assertSessionHasErrors('jenis_dokumen');
+        ->assertRedirect();
+
+    expect(DataUsulan::query()->firstOrFail()->nim)->toBe('2341760091');
 });
 
 test('anggota KK tetap memakai default identitas dan menyimpan pekerjaan', function () {
@@ -309,4 +311,148 @@ test('anggota KK tetap memakai default identitas dan menyimpan pekerjaan', funct
     expect($usulan->kewarganegaraan)->toBe('WNI');
     expect($usulan->golongan_darah)->toBe('-');
     expect($usulan->pekerjaan)->toBe('Teknisi jaringan');
+});
+
+test('pekerjaan tampil untuk kepala keluarga pada form identitas', function () {
+    $alamat = Wilayah::factory()->create();
+    $kk = KartuKeluarga::factory()->create(['id_wilayah' => $alamat->id_wilayah]);
+
+    $this->withSession([
+        'pendataan_otomatis' => [
+            'id_wilayah' => $alamat->id_wilayah,
+            'status_hunian' => 'Tetap',
+            'pilihan_kk' => 'existing',
+            'id_kk' => $kk->id_kk,
+            'konfirmasi' => true,
+        ],
+    ])
+        ->get(route('pendataan-otomatis.create'))
+        ->assertOk()
+        ->assertSee('name="pekerjaan"', false)
+        ->assertDontSee('id="field-pekerjaan" data-kategori="" hidden', false)
+        ->assertDontSee('name="nomor_dokumen"', false);
+});
+
+test('wizard pendataan dapat kembali dan membersihkan state langkah berikutnya', function () {
+    $alamat = Wilayah::factory()->create();
+    $kk = KartuKeluarga::factory()->create(['id_wilayah' => $alamat->id_wilayah]);
+
+    $this->withSession([
+        'pendataan_otomatis' => [
+            'id_wilayah' => $alamat->id_wilayah,
+            'status_hunian' => 'Tetap',
+            'pilihan_kk' => 'existing',
+            'id_kk' => $kk->id_kk,
+            'konfirmasi' => true,
+        ],
+    ])
+        ->post(route('pendataan-otomatis.kembali-status-hunian'))
+        ->assertRedirect(route('pendataan-otomatis.create'))
+        ->assertSessionHas('pendataan_otomatis.id_wilayah', $alamat->id_wilayah)
+        ->assertSessionMissing('pendataan_otomatis.status_hunian');
+
+    $this->withSession([
+        'pendataan_otomatis' => [
+            'id_wilayah' => $alamat->id_wilayah,
+            'status_hunian' => 'Tetap',
+            'pilihan_kk' => 'existing',
+            'id_kk' => $kk->id_kk,
+            'konfirmasi' => true,
+        ],
+    ])
+        ->post(route('pendataan-otomatis.kembali-kk'))
+        ->assertRedirect(route('pendataan-otomatis.create'))
+        ->assertSessionHas('pendataan_otomatis.status_hunian', 'Tetap')
+        ->assertSessionMissing('pendataan_otomatis.pilihan_kk');
+
+    $this->withSession([
+        'pendataan_otomatis' => [
+            'id_wilayah' => $alamat->id_wilayah,
+            'status_hunian' => 'Tetap',
+            'pilihan_kk' => 'existing',
+            'id_kk' => $kk->id_kk,
+            'konfirmasi' => true,
+        ],
+    ])
+        ->post(route('pendataan-otomatis.kembali-konfirmasi'))
+        ->assertRedirect(route('pendataan-otomatis.create'))
+        ->assertSessionHas('pendataan_otomatis.pilihan_kk', 'existing')
+        ->assertSessionMissing('pendataan_otomatis.konfirmasi');
+});
+
+test('mahasiswa kos dapat menggunakan SIM tanpa menyimpan data akademik', function () {
+    $alamat = Wilayah::factory()->create();
+
+    $this->withSession([
+        'pendataan_otomatis' => [
+            'id_wilayah' => $alamat->id_wilayah,
+            'status_hunian' => 'Kos',
+            'kategori_penghuni' => 'Mahasiswa',
+        ],
+    ])
+        ->post(route('pendataan-otomatis.kirim'), [
+            'id_wilayah' => $alamat->id_wilayah,
+            'status_hunian' => 'Kos',
+            'kategori_penghuni' => 'Mahasiswa',
+            'jenis_dokumen' => 'SIM',
+            'nomor_sim' => 'SIM-MHS-001',
+            'nama_lengkap' => 'Mahasiswa Pakai SIM',
+            'tempat_lahir' => 'Malang',
+            'tanggal_lahir' => '2004-01-02',
+            'jenis_kelamin' => 'Perempuan',
+            'status_perkawinan' => 'Belum Kawin',
+            'kampus' => 'Politeknik Negeri Malang',
+            'program_studi' => 'Teknik Informatika',
+            'nim' => '2341760099',
+            'keterangan_kamar' => 'Kamar 3',
+            'email' => 'mahasiswa.sim@example.test',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ])
+        ->assertRedirect();
+
+    $usulan = DataUsulan::query()->firstOrFail();
+
+    expect($usulan->nomor_sim)->toBe('SIM-MHS-001')
+        ->and($usulan->kategori_penghuni->value)->toBe('Mahasiswa')
+        ->and($usulan->nim)->toBeNull()
+        ->and($usulan->kampus)->toBeNull()
+        ->and($usulan->program_studi)->toBeNull();
+});
+
+test('pekerja kontrak dapat menggunakan KTM', function () {
+    $alamat = Wilayah::factory()->create();
+
+    $this->withSession([
+        'pendataan_otomatis' => [
+            'id_wilayah' => $alamat->id_wilayah,
+            'status_hunian' => 'Kontrak',
+            'kategori_penghuni' => 'Pekerja',
+        ],
+    ])
+        ->post(route('pendataan-otomatis.kirim'), [
+            'id_wilayah' => $alamat->id_wilayah,
+            'status_hunian' => 'Kontrak',
+            'kategori_penghuni' => 'Pekerja',
+            'jenis_dokumen' => 'KTM',
+            'nim' => '2341760100',
+            'nama_lengkap' => 'Pekerja Pakai KTM',
+            'tempat_lahir' => 'Malang',
+            'tanggal_lahir' => '1995-03-04',
+            'jenis_kelamin' => 'Laki-laki',
+            'status_perkawinan' => 'Kawin',
+            'pekerjaan' => 'Teknisi',
+            'organisasi_perusahaan' => 'CV Contoh',
+            'keterangan_kamar' => 'Rumah nomor 8',
+            'email' => 'pekerja.ktm@example.test',
+            'password' => 'Password123!',
+            'password_confirmation' => 'Password123!',
+        ])
+        ->assertRedirect();
+
+    $usulan = DataUsulan::query()->firstOrFail();
+
+    expect($usulan->nim)->toBe('2341760100')
+        ->and($usulan->kategori_penghuni->value)->toBe('Pekerja')
+        ->and($usulan->nomor_sim)->toBeNull();
 });

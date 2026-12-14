@@ -47,7 +47,7 @@
 
     <main id="konten-utama" class="safe-area-main-bottom min-w-0 md:pb-0">
         @if (session('status'))
-            <div class="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8" aria-live="polite">
+            <div data-feedback-success class="mx-auto max-w-7xl px-4 pt-6 sm:px-6 lg:px-8" aria-live="polite">
                 <x-ui.alert tipe="sukses">{{ session('status') }}</x-ui.alert>
             </div>
         @endif
@@ -58,6 +58,23 @@
         @endif
         @yield('content')
     </main>
+
+    <div id="feedback-modal" hidden class="fixed inset-0 z-[70] grid place-items-center bg-slate-950/45 p-4" role="presentation">
+        <div class="w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-6 shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="feedback-modal-title" aria-describedby="feedback-modal-message" tabindex="-1">
+            <div class="flex items-start gap-4">
+                <span data-feedback-icon class="grid size-11 shrink-0 place-items-center rounded-full bg-[#F5EBD8] text-lg font-bold text-[#0B4677]" aria-hidden="true">!</span>
+                <div class="min-w-0 flex-1">
+                    <h2 id="feedback-modal-title" data-feedback-title class="text-lg font-bold text-[#1E293B]">Informasi</h2>
+                    <p id="feedback-modal-message" data-feedback-message class="mt-2 whitespace-pre-line text-sm leading-6 text-[#64748B]"></p>
+                </div>
+                <button type="button" data-feedback-close class="grid size-10 shrink-0 place-items-center rounded-lg text-xl text-[#64748B] hover:bg-[#EAF2F8] hover:text-[#0B4677] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]" aria-label="Tutup">&times;</button>
+            </div>
+            <div class="mt-6 flex justify-end gap-3">
+                <button type="button" data-feedback-cancel hidden class="min-h-11 rounded-xl border border-[#CBD5E1] px-4 text-sm font-bold text-[#0B4677] hover:bg-[#EAF2F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677]">Batal</button>
+                <button type="button" data-feedback-confirm class="min-h-11 rounded-xl bg-[#0B4677] px-5 text-sm font-bold text-white hover:bg-[#12385A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677] focus-visible:ring-offset-2">Mengerti</button>
+            </div>
+        </div>
+    </div>
 
     <footer class="border-t border-[#E2E8F0] bg-[#FFFFFF]">
         <div class="mx-auto grid max-w-7xl gap-6 px-4 py-8 sm:px-6 md:grid-cols-2 lg:px-8">

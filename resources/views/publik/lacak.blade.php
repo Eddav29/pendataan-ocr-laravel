@@ -11,7 +11,7 @@
             <h1 class="mt-2 text-3xl font-bold text-slate-950">Lacak Pengajuan</h1>
 
             @if ($errors->any())
-                <div class="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
+                <div data-feedback-error class="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-800" role="alert">
                     <ul class="list-disc space-y-1 pl-5">
                         @foreach ($errors->all() as $error)
                             <li>{{ $error }}</li>
@@ -26,7 +26,7 @@
                     <label for="kode_pengajuan" class="mb-2 block text-sm font-semibold text-slate-700">Kode Pengajuan</label>
                     <input id="kode_pengajuan" name="kode_pengajuan" value="{{ old('kode_pengajuan', $pengajuan?->kode_pengajuan) }}" required maxlength="30" autocomplete="off" spellcheck="false" placeholder="PD-2026-00128" class="min-h-12 w-full rounded-xl border border-slate-300 px-4 uppercase outline-none placeholder:text-slate-400 focus:border-[#0B4677] focus:ring-2 focus:ring-[#0B4677]/20">
                 </div>
-                <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677] focus-visible:ring-offset-2">
+                <button type="submit" data-cegah-ganda class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677] focus-visible:ring-offset-2">
                     Cari Status
                 </button>
             </form>
@@ -68,7 +68,7 @@
                                 <label for="access_token" class="mb-2 block text-sm font-semibold text-slate-700">Token Akses</label>
                                 <input id="access_token" name="access_token" type="password" required minlength="32" maxlength="128" autocomplete="off" spellcheck="false" class="min-h-12 w-full rounded-xl border border-slate-300 px-4 outline-none focus:border-[#0B4677] focus:ring-2 focus:ring-[#0B4677]/20">
                             </div>
-                            <button type="submit" class="min-h-12 rounded-xl border border-[#0B4677] px-5 font-bold text-[#0B4677] hover:bg-[#EAF2F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677] focus-visible:ring-offset-2">
+                            <button type="submit" data-cegah-ganda class="min-h-12 rounded-xl border border-[#0B4677] px-5 font-bold text-[#0B4677] hover:bg-[#EAF2F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4677] focus-visible:ring-offset-2">
                                 Buka Detail
                             </button>
                         </form>
@@ -131,7 +131,7 @@
                                         <textarea name="alamat_lengkap" maxlength="1000" rows="3" class="mt-1 w-full rounded-xl border border-slate-300 px-4 py-3">{{ $pengajuan->dataUsulan?->alamat_lengkap }}</textarea>
                                     </label>
                                 </div>
-                                <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Kirim Perbaikan</button>
+                                <button type="submit" data-cegah-ganda class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Kirim Perbaikan</button>
                             </form>
                         @endif
                     </div>

@@ -99,7 +99,10 @@
                             <span><strong>{{ $label }}</strong></span>
                         </label>
                     @endforeach
-                    <button type="submit" data-cegah-ganda class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white sm:col-span-3">Lanjut</button>
+                    <div class="flex flex-col gap-3 sm:col-span-3 sm:flex-row sm:justify-between">
+                        <button type="submit" formnovalidate formaction="{{ route('pendataan-otomatis.kembali-alamat') }}" class="min-h-12 rounded-xl border border-slate-300 px-5 font-bold text-slate-700 hover:bg-slate-50">Kembali</button>
+                        <button type="submit" data-cegah-ganda class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Lanjut</button>
+                    </div>
                 </form>
             </section>
         @elseif (in_array($statusHunian, ['Kos', 'Kontrak'], true) && ! $kategoriPenghuni)
@@ -113,7 +116,10 @@
                             <span><strong>{{ $label }}</strong></span>
                         </label>
                     @endforeach
-                    <button type="submit" data-cegah-ganda class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white sm:col-span-2">Lanjut</button>
+                    <div class="flex flex-col gap-3 sm:col-span-2 sm:flex-row sm:justify-between">
+                        <button type="submit" formnovalidate formaction="{{ route('pendataan-otomatis.kembali-status-hunian') }}" class="min-h-12 rounded-xl border border-slate-300 px-5 font-bold text-slate-700 hover:bg-slate-50">Kembali</button>
+                        <button type="submit" data-cegah-ganda class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white">Lanjut</button>
+                    </div>
                 </form>
             </section>
         @elseif ($statusHunian === 'Tetap' && ! $pilihan)
@@ -149,7 +155,10 @@
                         <input type="radio" name="pilihan_kk" value="baru" required class="mt-1 size-4 accent-[#0B4677]">
                         <span><strong>Buat KK Baru</strong><span class="mt-1 block text-sm text-slate-600">Mulai pengajuan tanpa memilih KK yang sudah ada.</span></span>
                     </label>
-                    <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Lanjut</button>
+                    <div class="flex flex-col gap-3 sm:flex-row sm:justify-between">
+                        <button type="submit" formnovalidate formaction="{{ route('pendataan-otomatis.kembali-status-hunian') }}" class="min-h-12 rounded-xl border border-slate-300 px-5 font-bold text-slate-700 hover:bg-slate-50">Kembali</button>
+                        <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Lanjut</button>
+                    </div>
                 </form>
             </section>
         @elseif ($statusHunian === 'Tetap' && ! session('pendataan_otomatis.konfirmasi'))
@@ -163,13 +172,19 @@
                             <input type="checkbox" name="konfirmasi_keanggotaan" value="on" required class="mt-1 size-4 accent-[#0B4677]">
                             <span>Saya mengonfirmasi bahwa saya adalah anggota keluarga pada KK yang dipilih.</span>
                         </label>
-                        <button type="submit" class="mt-4 min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Konfirmasi & lanjut</button>
+                        <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:justify-between">
+                            <button type="submit" formnovalidate formaction="{{ route('pendataan-otomatis.kembali-kk') }}" class="min-h-12 rounded-xl border border-slate-300 px-5 font-bold text-slate-700 hover:bg-slate-50">Kembali</button>
+                            <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Konfirmasi & lanjut</button>
+                        </div>
                     </form>
                 @else
                     <p class="mt-2 text-sm text-slate-600">Anda akan membuat pengajuan KK baru.</p>
                     <form method="POST" action="{{ route('pendataan-otomatis.konfirmasi-kk') }}" class="mt-5" data-feedback-loading>
                         @csrf
-                        <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Lanjut tanpa KK</button>
+                        <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:justify-between">
+                            <button type="submit" formnovalidate formaction="{{ route('pendataan-otomatis.kembali-kk') }}" class="min-h-12 rounded-xl border border-slate-300 px-5 font-bold text-slate-700 hover:bg-slate-50">Kembali</button>
+                            <button type="submit" class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Lanjut tanpa KK</button>
+                        </div>
                     </form>
                 @endif
             </section>
@@ -196,15 +211,8 @@
                             <select id="jenis_dokumen" name="jenis_dokumen" required class="min-h-12 w-full rounded-xl border border-slate-300 px-4">
                                 <option value="">Pilih dokumen</option>
                                 <option value="KTP">KTP</option>
-                                @if ($kategoriPenghuni === 'Pekerja')
-                                    <option value="SIM">SIM</option>
-                                @endif
-                                @if ($kategoriPenghuni === 'Mahasiswa')
-                                    <option value="KTM">KTM Polinema</option>
-                                @endif
-                                @if ($statusHunian === 'Tetap')
-                                    <option value="SIM">SIM</option>
-                                @endif
+                                <option value="SIM">SIM</option>
+                                <option value="KTM">KTM Polinema</option>
                             </select>
                         </div>
                         <div>
@@ -229,9 +237,7 @@
                         <label>NIK <span class="text-xs font-normal text-slate-500">(opsional, wajib untuk KTP)</span>
                             <input type="text" name="nik" inputmode="numeric" maxlength="16" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
                         </label>
-                        <label>Nomor dokumen
-                            <input type="text" name="nomor_dokumen" maxlength="50" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
-                        </label>
+
                         <label>Nama lengkap<input type="text" name="nama_lengkap" maxlength="150" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
                         <label>Tempat lahir<input type="text" name="tempat_lahir" maxlength="100" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
                         <label>Tanggal lahir<input type="date" name="tanggal_lahir" required class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4"></label>
@@ -256,11 +262,13 @@
                             </label>
                         </div>
                         @if ($kategoriPenghuni === 'Mahasiswa')
-                            <label>Program studi
-                                <input type="text" name="program_studi" maxlength="150" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
-                            </label>
+                            <div id="field-program-studi">
+                                <label>Program studi
+                                    <input type="text" name="program_studi" maxlength="150" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
+                                </label>
+                            </div>
                         @endif
-                        <div id="field-pekerjaan" data-kategori="{{ $kategoriPenghuni }}" @if ($kategoriPenghuni !== 'Pekerja') hidden @endif>
+                        <div id="field-pekerjaan">
                             <label>Pekerjaan
                                 <input type="text" name="pekerjaan" maxlength="150" class="mt-1 min-h-12 w-full rounded-xl border border-slate-300 px-4">
                             </label>
@@ -324,7 +332,10 @@
                     </div>
                 </section>
 
-                <button type="submit" data-cegah-ganda class="min-h-12 w-full rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Kirim Pengajuan</button>
+                <div class="flex flex-col gap-3 sm:flex-row sm:justify-between">
+                    <button type="submit" formnovalidate formaction="{{ route('pendataan-otomatis.kembali-konfirmasi') }}" class="min-h-12 rounded-xl border border-slate-300 px-5 font-bold text-slate-700 hover:bg-slate-50">Kembali</button>
+                    <button type="submit" data-cegah-ganda class="min-h-12 rounded-xl bg-[#0B4677] px-5 font-bold text-white hover:bg-[#12385A]">Kirim Pengajuan</button>
+                </div>
             </form>
         @endif
             </div>

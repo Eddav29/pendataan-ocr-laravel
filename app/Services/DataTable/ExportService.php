@@ -27,14 +27,21 @@ final class ExportService
                 return;
             }
 
-            fputcsv($handle, $headers);
+            fputcsv($handle, array_map(self::csvCell(...), $headers));
             $query->chunkById(500, function (Collection $items) use ($handle, $row): void {
                 foreach ($items as $item) {
-                    fputcsv($handle, $row($item));
+                    fputcsv($handle, array_map(self::csvCell(...), $row($item)));
                 }
             }, 'id_penduduk');
 
             fclose($handle);
         }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    private static function csvCell(mixed $value): string
+    {
+        $cell = (string) $value;
+
+        return preg_match('/^[\\x00-\\x20]*[=+\\-@]/', $cell) === 1 ? "'".$cell : $cell;
     }
 }

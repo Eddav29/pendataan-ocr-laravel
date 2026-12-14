@@ -1,4 +1,5 @@
 import './datatables';
+import './combobox';
 
 const buatPemutar = () => {
     const spinner = document.createElement('span');
@@ -206,6 +207,8 @@ document.addEventListener('DOMContentLoaded', () => {
             if (nim instanceof HTMLInputElement) nim.value = '';
             const jurusan = form.elements.namedItem('jurusan');
             if (jurusan instanceof HTMLInputElement) jurusan.value = '';
+            const programStudi = form.elements.namedItem('program_studi');
+            if (programStudi instanceof HTMLInputElement) programStudi.value = '';
         }
         if (!adalahSim) {
             const nomorSim = form.elements.namedItem('nomor_sim');
@@ -309,15 +312,14 @@ document.addEventListener('DOMContentLoaded', () => {
     const fieldNomorSim = form.querySelector('#field-nomor-sim');
     const fieldGolonganSim = form.querySelector('#field-golongan-sim');
     const fieldKampus = form.querySelector('#field-kampus');
+    const fieldProgramStudi = form.querySelector('#field-program-studi');
     const fieldAlamatKtp = form.querySelector('#field-alamat-ktp');
     const fieldGolonganDarah = form.querySelector('#field-golongan-darah');
     const fieldKewarganegaraan = form.querySelector('#field-kewarganegaraan');
-    const fieldPekerjaan = form.querySelector('#field-pekerjaan');
     const peranKk = form.querySelector('[name="role_kk"]');
     const statusPerkawinan = form.querySelector('[name="status_perkawinan"]');
     const kewarganegaraan = form.querySelector('[name="kewarganegaraan"]');
     const golonganDarah = form.querySelector('[name="golongan_darah"]');
-    const pekerjaan = form.querySelector('[name="pekerjaan"]');
     const aturDefaultSelectAnggota = (select, nilai) => {
         if (!(select instanceof HTMLSelectElement)) return;
         if (!select.value) {
@@ -341,11 +343,6 @@ document.addEventListener('DOMContentLoaded', () => {
             hapusDefaultSelectAnggota(kewarganegaraan);
             hapusDefaultSelectAnggota(golonganDarah);
         }
-        if (fieldPekerjaan instanceof HTMLElement) {
-            const tampilkanPekerjaan = adalahAnggota || fieldPekerjaan.dataset.kategori === 'Pekerja';
-            fieldPekerjaan.hidden = !tampilkanPekerjaan;
-            if (pekerjaan instanceof HTMLInputElement) pekerjaan.disabled = !tampilkanPekerjaan;
-        }
         return adalahAnggota;
     };
     const aturFieldDokumen = () => {
@@ -353,7 +350,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const adalahSim = jenis.value === 'SIM';
         const adalahKtm = jenis.value === 'KTM';
         const adalahAnggota = aturDefaultAnggota();
-        [fieldNim, fieldJurusan, fieldKampus].forEach((element) => {
+        [fieldNim, fieldJurusan, fieldKampus, fieldProgramStudi].forEach((element) => {
             if (element instanceof HTMLElement) element.hidden = !adalahKtm;
         });
         [fieldNomorSim, fieldGolonganSim].forEach((element) => {
@@ -494,4 +491,33 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     }
+});
+document.addEventListener('DOMContentLoaded', () => {
+    const siapkanDialog = (dialog) => {
+        if (!(dialog instanceof HTMLDialogElement) || dialog.dataset.dialogSiap === 'true') return;
+        dialog.dataset.dialogSiap = 'true';
+
+        if (dialog.hasAttribute('data-auto-open')) dialog.showModal();
+
+        dialog.querySelectorAll('[data-dialog-tutup]').forEach((tombol) => {
+            tombol.addEventListener('click', () => dialog.close());
+        });
+
+        dialog.addEventListener('click', (event) => {
+            if (event.target === dialog) dialog.close();
+        });
+    };
+
+    document.querySelectorAll('[data-dialog]').forEach(siapkanDialog);
+
+    document.addEventListener('click', (event) => {
+        const pemicu = event.target instanceof Element ? event.target.closest('[data-dialog-buka]') : null;
+        if (!pemicu) return;
+
+        const dialog = document.getElementById(pemicu.dataset.dialogBuka ?? '');
+        if (dialog instanceof HTMLDialogElement) {
+            siapkanDialog(dialog);
+            dialog.showModal();
+        }
+    });
 });
